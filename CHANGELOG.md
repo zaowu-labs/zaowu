@@ -2,6 +2,42 @@
 
 ## Unreleased
 
+## 1.4.0 - 2026-12-02
+
+- Find commands by task in Chinese or English with `zw help --search`. Action help now exposes copyable examples and supported options in JSON.
+- Apply project and global output preferences to ordinary results and errors. Override one run with `--human`, `--json`, or supported `--raw`.
+- Read sample rows as a table, inspect example field values in schemas, and see headings, destinations and frontmatter in document extraction.
+
+- Validate declared configuration before defaults can mask invalid fields. Sparse project settings inherit global preferences through single-key edits. Migration previews show the effective values that the canonical file will store.
+- Preserve link destinations with parentheses, titles, reference labels and nested images when extracting Markdown. Text exports keep code examples intact. HTML summaries and outlines use HTML element boundaries.
+- Apply the same reporting precision to equivalent fixed-point and scientific spellings of a quantity.
+
+- Preserve exact numeric tokens in JSON samples and nested cells. Recognize grouped quantities such as `1,000` and report precision exclusions in statistics.
+- Preserve body anchor destinations in HTML extraction and Markdown export. Plain text keeps readable link labels. Summaries use Unicode word segmentation for Chinese and Japanese text.
+- Teaching commands identify file and topic input. Missing explicit paths fail, and a short quiz reports the requested count, actual count and reason. Canvas CSV uses stderr for the notice.
+
+- Pipe document conversions and cleaned tables as exact UTF-8 with `--raw`.
+  File previews use stderr and a confirmed export completes before stdout is emitted.
+- Use `--display-values` to read formatted XLSX dates, percentages and padded
+  identifiers. Table reports identify the worksheet and representation, inspection
+  shows missing cells per column, and cleaning reports its changes. Schema
+  inference retains at most three distinct examples per column while checking
+  all values that can still affect the result.
+- Recognize single-line underlined Markdown headings in outlines, summaries
+  and teaching material. Preserve fenced and indented code during text conversion.
+- Start from a working local example in root help and recover from common typos.
+  AI previews describe input size and the environment setup needed to confirm.
+- Git review and commit previews suggest checks for the selected diff across
+  project types. Worktree reviews show the untracked paths that need inspection.
+- Workflow previews display ordered steps and a copyable confirmation command.
+  Confirmations bind resolved messages and the exact association of steps,
+  destinations and contents. File-backed plans report occupied targets,
+  duplicate physical paths and missing parents before confirmation. Obtain a
+  fresh fingerprint after upgrading. Workflow files accept UTF-8 and BOM-marked
+  UTF-16 and reject malformed text before planning.
+- Add `--strict` to doctor, config/plugin/workflow validation, and workflow
+  planning. CI can fail on a diagnostic while retaining the full stdout report.
+
 ## 1.3.1 - 2026-11-25
 
 - Bind `zw dev sync` confirmations to the worktree and origin. Fetch the named

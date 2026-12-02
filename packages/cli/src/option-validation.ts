@@ -65,6 +65,17 @@ const assertOptionValue = (
 const isPositiveIntegerText = (value: string): boolean =>
   /^[1-9]\d*$/.test(value) && Number.isSafeInteger(Number(value));
 
+export const assertOutputFlags = (parsed: ParsedArgs): void => {
+  const selected = ['--raw', '--json', '--human'].filter((flag) => hasFlag(parsed, flag));
+  if (selected.length > 1)
+    throw new ZaoWuError({
+      code: 'OPTION_VALUE_INVALID',
+      message: 'Output modes conflict.',
+      why: selected.join(' and ') + ' select different output formats.',
+      fix: 'Select one output mode: --human for a readable report, --json for structured data, or --raw for a supported payload.',
+    });
+};
+
 export const assertValidOptionValues = (
   parsed: ReturnType<typeof parseArgs>,
   commandArgs: readonly string[]
@@ -78,14 +89,6 @@ export const assertValidOptionValues = (
 
   const format = getValue(parsed, '--format');
   const [domain, action] = commandArgs;
-  if (domain === 'ai' && action === 'ask' && hasFlag(parsed, '--raw') && hasFlag(parsed, '--json'))
-    throw new ZaoWuError({
-      code: 'OPTION_VALUE_INVALID',
-      message: 'AI output modes conflict.',
-      why: '--raw and --json produce different output formats.',
-      fix: 'Choose --raw for the complete answer or --json for a structured result.',
-    });
-
   if (
     domain === 'ai' &&
     action === 'ask' &&

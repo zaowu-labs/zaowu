@@ -6,6 +6,9 @@
   "additionalProperties": true,
   "required": ["schemaVersion", "status", "filePath", "rowCount", "rows"],
   "properties": {
+    "cellMode": {
+      "enum": ["stored", "display"]
+    },
     "schemaVersion": {
       "const": 1
     },
@@ -29,6 +32,12 @@
         "additionalProperties": {
           "type": "string"
         }
+      }
+    },
+    "columns": {
+      "type": "array",
+      "items": {
+        "type": "string"
       }
     }
   }

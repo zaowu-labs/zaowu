@@ -4,6 +4,8 @@ This matrix keeps runnable commands coordinated across domains. It describes
 what each command may read, write, execute, or send before future work expands
 the CLI surface.
 
+The file-read column describes inputs used by each command. In addition, the CLI may read local and global configuration to select `defaults.output`. Explicit output flags skip this presentation lookup. Help and version use no project preferences.
+
 Legend:
 
 - `none` means the command should not use that capability.

@@ -6,6 +6,7 @@
   "additionalProperties": true,
   "required": ["schemaVersion", "status", "filePath", "columns"],
   "properties": {
+    "cellMode": { "enum": ["stored", "display"] },
     "schemaVersion": {
       "const": 1
     },

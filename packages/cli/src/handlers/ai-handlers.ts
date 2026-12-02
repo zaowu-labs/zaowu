@@ -12,12 +12,14 @@ import { createResult } from '../output.js';
 import {
   assertOperationPlanFingerprint,
   createOperationPlan,
-  formatConfirmCommand,
+  formatConfirmation,
   formatLabeledList,
   formatOperationPlan,
   getValue,
   hasFlag,
   resolveAiProvider,
+  rawResult,
+  providerSetupHint,
   resolveFileTarget,
   result,
   withOperationPlan,
@@ -91,7 +93,7 @@ export const handleAiAsk: DomainActionHandler = async (args, context) => {
     // Pin the RESOLVED provider id, so a confirm command copied from a preview
     // whose provider came from `zw.yml` keeps working even if the config
     // changes in between (the fingerprint would reject the mismatch anyway).
-    const confirmCommand = formatConfirmCommand([
+    const confirmCommand = formatConfirmation(context.parsed, [
       'zw',
       'ai',
       'ask',
@@ -118,7 +120,9 @@ export const handleAiAsk: DomainActionHandler = async (args, context) => {
       '',
       formatOperationPlan(operationPlan),
       '',
+      `Input: ${preview.input.source}, ${preview.input.combinedCharacters} characters (limit ${preview.input.maxInputCharacters}).`,
       'No provider request was sent.',
+      ...providerSetupHint(provider),
       '',
       usesStdin
         ? 'Supply the same standard input again with the confirmation command below.'
@@ -191,7 +195,7 @@ export const handleAiAsk: DomainActionHandler = async (args, context) => {
     allowNetwork: context.yes,
   });
   await save(response.output);
-  if (raw) return { ...createResult(0, response.output), rawStdout: true };
+  if (raw) return rawResult(response.output);
   const payload = { ...response, ...(outputPath ? { outputPath, wroteFile: true } : {}) };
   const human = [
     'ZaoWu AI Ask',
@@ -226,7 +230,7 @@ export const handleAiProviders: DomainActionHandler = async (_args, context) => 
     ...providers.map((provider) => {
       const flags = [
         provider.network ? 'network' : 'local',
-        provider.configured ? 'configured' : 'missing config',
+        provider.configured ? 'configured' : `set ${provider.requiredEnv.join(', ')}`,
       ];
 
       return `- ${provider.id}: ${provider.name} (${flags.join(', ')})`;

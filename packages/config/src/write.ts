@@ -18,6 +18,8 @@ export interface ConfigWriteOptions {
   yes?: boolean;
   expectedContent?: string;
   expectedInputContent?: string | null;
+  /** Record a global config that contributed inherited preferences. */
+  onPreferenceRead?: (path: string) => void;
   /** Capture the exact source used to prepare a confirmation plan. */
   onInput?: (content: string | null) => void;
 }

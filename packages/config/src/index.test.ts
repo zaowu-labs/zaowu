@@ -507,3 +507,72 @@ describe('config utilities', () => {
     }
   });
 });
+
+it('validates declared fields before applying defaults and lists misspelled keys', async () => {
+  const cwd = await mkdtemp(path.join(os.tmpdir(), 'zw-raw-config-'));
+  const file = path.join(cwd, 'zw.yml');
+  try {
+    const invalid = 'ai: {provider: echo}\ndefaults: {output: xml}\npaths: 42\nprojcet: typo\n';
+    await writeFile(file, invalid);
+    const report = await validateResolvedConfig(cwd);
+    expect(report.status).toBe('warning');
+    for (const key of ['defaults.output', 'paths', 'projcet'])
+      expect(report.warnings.some((w) => w.includes(key))).toBe(true);
+    await expect(loadResolvedConfig(cwd)).rejects.toMatchObject({ code: 'CONFIG_VALUE_INVALID' });
+    await expect(migrateResolvedConfig({ cwd, yes: true })).rejects.toMatchObject({
+      code: 'CONFIG_VALUE_INVALID',
+    });
+    expect(await readFile(file, 'utf8')).toBe(invalid);
+    await writeFile(file, 'ai: {provider: echo}\ndefaults: {output: xml}\n');
+    await setResolvedConfigValue('defaults.output', 'json', { cwd, yes: true });
+    expect((await validateResolvedConfig(cwd)).status).toBe('ok');
+  } finally {
+    await rm(cwd, { recursive: true, force: true });
+  }
+});
+
+it.each(['zw.yml', 'zaowu.config.json'])(
+  'retains inherited preferences across sparse %s edits and canonical migration',
+  async (name) => {
+    const cwd = await mkdtemp(path.join(os.tmpdir(), 'zw-layered-config-'));
+    const spy = vi.spyOn(os, 'homedir').mockReturnValue(cwd);
+    const appData = process.env.APPDATA;
+    if (process.platform === 'win32') process.env.APPDATA = cwd;
+    try {
+      const global = getGlobalConfigPath();
+      await mkdir(path.dirname(global), { recursive: true });
+      const prefs = (cache: string) =>
+        'defaults: {output: json}\npaths: {cache: ' + cache + '}\nai: {provider: echo}\n';
+      await writeFile(global, prefs('cache-A'));
+      const file = path.join(cwd, name);
+      await writeFile(
+        file,
+        name.endsWith('json')
+          ? '{"project":{"name":"weekly"}}'
+          : '# Keep introduction\nproject:\n  name: weekly\n'
+      );
+      const preview = await setResolvedConfigValue('paths.workspace', 'work', { cwd });
+      await setResolvedConfigValue('paths.workspace', 'work', {
+        cwd,
+        yes: true,
+        expectedContent: preview.content,
+      });
+      expect(preview.content).not.toContain('cache-A');
+      if (name.endsWith('yml')) expect(preview.content).toContain('# Keep introduction');
+      await writeFile(global, prefs('cache-B'));
+      expect((await loadResolvedConfig(cwd)).config).toMatchObject({
+        defaults: { output: 'json' },
+        paths: { workspace: 'work', cache: 'cache-B' },
+      });
+      const migration = await migrateResolvedConfig({ cwd });
+      expect(parseConfig(migration.content, name).paths.cache).toBe('cache-B');
+      await setResolvedConfigValue('defaults.output', 'human', { cwd, yes: true });
+      expect((await loadResolvedConfig(cwd)).config.defaults.output).toBe('human');
+    } finally {
+      spy.mockRestore();
+      if (appData === undefined) delete process.env.APPDATA;
+      else process.env.APPDATA = appData;
+      await rm(cwd, { recursive: true, force: true });
+    }
+  }
+);

@@ -28,6 +28,18 @@ It sends previews to stderr and leaves stdout empty during preview. To copy
 a confirmed result, capture the answer first and check it before writing to
 the clipboard. See the [macOS clipboard example](MACOS.md#use-the-clipboard-with-zaowu).
 
+To send the report body through a pipe, convert it with `--raw`. This works
+without an intermediate file. Try it with the local Echo provider first.
+
+```bash
+zw doc convert examples/docs/report.md --format text --raw | zw ai ask "List decisions" --stdin --provider echo --raw
+```
+
+The converter emits only the converted text, preserving its final newline
+when present. With an output path, preview and errors go to stderr. A successful
+confirmation emits the same bytes it saved. Choose `--json` when the consumer
+needs file paths, counts, or the operation plan.
+
 ## Read a DOCX report, then ask a model
 
 Start with local inspection:
@@ -78,6 +90,19 @@ Cleaning previews a new CSV; copy the displayed confirmation command to create
 it. The original workbook remains unchanged. Do not send an entire workbook to
 `ai ask --file`, which accepts UTF-8 text. Choose a small, reviewed text extract.
 
+For orders with padded identifiers, percentages or dates, preview the same
+representation that you intend to export. By default a cell displayed as
+`00007` can have the stored numeric value `7`.
+
+```bash
+zw data sample orders.xlsx --sheet Orders --display-values --rows 3
+zw data clean orders.xlsx --sheet Orders --display-values --output orders.csv
+```
+
+Display mode uses the worksheet's number formats and cached values. A formatted
+percentage such as `12.5%` is text for numeric analysis. Use the default mode
+to analyze the stored fraction.
+
 ## Review a change, then prepare a commit
 
 ```bash
@@ -99,6 +124,21 @@ copy its confirmation command to send the displayed diff context. AI findings
 carry `origin: "ai"`, and `method` identifies heuristic, AI-assisted, or Echo
 diagnostic output. Neither review nor commit suggestions create Git commits.
 Run the recommended checks and review the final message before committing.
+
+## Check inputs before running a workflow
+
+```bash
+zw plugin validate examples/plugins/hello --strict --json
+zw auto plan examples/workflows/write-file.yml --strict --json
+zw auto run examples/workflows/write-file.yml
+```
+
+A completed strict check prints the report on stdout. A blocked plan returns
+exit code 1. Review the run preview to see the resolved step order, then copy
+its confirmation command. Editing a resolved message or write requires a new
+preview fingerprint. When a write destination is already occupied or its
+directory is missing, the plan command returns a step error. Choose an unused
+filename in an existing directory, then preview again.
 
 ## Boundaries and recovery
 

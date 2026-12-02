@@ -1,3 +1,4 @@
+import { diagnosticResult } from '../output.js';
 import path from 'node:path';
 import {
   getPluginTargetSubjects,
@@ -9,7 +10,7 @@ import {
 import {
   assertOperationPlanFingerprint,
   createOperationPlan,
-  formatConfirmCommand,
+  formatConfirmation,
   formatLabeledList,
   formatOperationPlan,
   getValue,
@@ -64,7 +65,7 @@ export const handlePluginInstall: DomainActionHandler = async (args, context) =>
   const installed = context.yes
     ? await installPlugin(id, { ...installOptions, yes: true })
     : preview;
-  const confirmCommand = formatConfirmCommand([
+  const confirmCommand = formatConfirmation(context.parsed, [
     'zw',
     'plugin',
     'install',
@@ -127,7 +128,7 @@ export const handlePluginRemove: DomainActionHandler = async (args, context) => 
       : [
           '',
           'To execute this plugin removal plan, run:',
-          `  ${formatConfirmCommand([
+          `  ${formatConfirmation(context.parsed, [
             'zw',
             'plugin',
             'remove',
@@ -157,5 +158,5 @@ export const handlePluginValidate: DomainActionHandler = async (args, context) =
     formatLabeledList('Warnings', validation.warnings),
   ].join('\n');
 
-  return result(context, validation, human);
+  return diagnosticResult(context, validation, human, validation.status === 'ok');
 };

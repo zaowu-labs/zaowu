@@ -1,16 +1,74 @@
-import { mkdtemp, open, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import {
+  mkdir,
+  mkdtemp,
+  open,
+  readFile,
+  readdir,
+  realpath,
+  rm,
+  symlink,
+  unlink,
+  writeFile,
+} from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import YAML from 'yaml';
 import {
   planWorkflowContent,
+  planWorkflowFile,
   runWorkflowPlan,
   validateWorkflowContent,
   validateWorkflowFile,
 } from './index';
 
 describe('workflow input integrity', () => {
+  it('rejects damaged workflow text before displaying a runnable message', async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'zaowu-workflow-text-'));
+    try {
+      const input = path.join(root, 'report.yml');
+      const prefix = 'version: 1\nname: report\nsteps:\n  - name: announce\n    message: ';
+      await writeFile(input, Buffer.concat([Buffer.from(prefix), Buffer.from([0xff, 10])]));
+      await expect(planWorkflowFile(input)).rejects.toMatchObject({
+        code: 'WORKFLOW_PARSE_FAILED',
+      });
+      await writeFile(input, Buffer.from('\ufeff' + prefix + '准备完成\n', 'utf16le'));
+      expect((await planWorkflowFile(input)).steps[0].preview).toBe('准备完成');
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+  it('binds a planned write to the resolved directory shown to the user', async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'zaowu-resolved-write-'));
+    try {
+      const first = path.join(root, 'first');
+      const second = path.join(root, 'second');
+      const link = path.join(root, 'output');
+      await Promise.all([mkdir(first), mkdir(second)]);
+      const kind = process.platform === 'win32' ? 'junction' : 'dir';
+      await symlink(first, link, kind);
+      const file = path.join(root, 'weekly.json');
+      await writeFile(
+        file,
+        JSON.stringify({
+          version: 1,
+          name: 'weekly',
+          permissions: { fileWrites: 'prompt' },
+          steps: [{ name: 'report', writeFile: { path: 'output/report.txt', content: 'ready' } }],
+        })
+      );
+      const plan = await planWorkflowFile(file);
+      expect(plan.steps[0].resolvedTargetPath).toBe(path.join(await realpath(first), 'report.txt'));
+      await unlink(link);
+      await symlink(second, link, kind);
+      await expect(runWorkflowPlan(plan, { yes: true })).rejects.toMatchObject({
+        code: 'WORKFLOW_STEP_FAILED',
+      });
+      expect(await readdir(second)).toEqual([]);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
   it.each(['json', 'yaml'])(
     'honors both variable keys and preserves file content in %s',
     async (format) => {
@@ -109,6 +167,10 @@ describe('workflow input integrity', () => {
           })),
         };
         const plan = planWorkflowContent(JSON.stringify(workflow), path.join(cwd, 'workflow.json'));
+        await writeFile(plan.filePath, JSON.stringify(workflow));
+        await expect(planWorkflowFile(plan.filePath)).rejects.toMatchObject({
+          code: 'WORKFLOW_STEP_FAILED',
+        });
         await expect(runWorkflowPlan(plan, { yes: true })).rejects.toMatchObject({
           code: 'WORKFLOW_STEP_FAILED',
         });

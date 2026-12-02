@@ -23,7 +23,7 @@ import {
   type OperationPlan,
 } from '@zaowu-labs/core';
 import { getValue, hasFlag, type ParsedArgs } from './args.js';
-import { VALUE_OPTIONS } from './option-registry.js';
+export { formatCommandLine as formatConfirmCommand, formatConfirmation } from './command-line.js';
 import { createResult, stringifyJSON } from './output.js';
 import type { CliExecutionOptions, CliResult, CommandRunner } from './types.js';
 
@@ -41,6 +41,7 @@ export { getValue, hasFlag };
 // only ever branch on `yes` — a second notion of preview mode must not exist.
 export interface DomainHandlerContext {
   cwd: string;
+  readPreferences?: () => ReturnType<typeof loadOptionalResolvedConfig>;
   json: boolean;
   expectedPlanFingerprint?: string;
   yes: boolean;
@@ -77,7 +78,7 @@ export const resolveAiProvider = async (
   let providerId = getValue(context.parsed, '--provider');
 
   if (!providerId) {
-    const config = await loadOptionalResolvedConfig(context.cwd);
+    const config = await (context.readPreferences?.() ?? loadOptionalResolvedConfig(context.cwd));
     providerId = config?.config.ai.provider ?? undefined;
   }
 
@@ -92,6 +93,11 @@ export const resolveAiProvider = async (
     networkTarget: provider.network ? resolveAIProviderNetworkTarget(provider.id) : undefined,
   };
 };
+
+export const providerSetupHint = (provider: AIProviderDescriptor): string[] =>
+  provider.configured
+    ? []
+    : [`Before confirming, set ${provider.requiredEnv.join(', ')} in your environment.`];
 
 export const resolveFileTarget = (
   context: Pick<DomainHandlerContext, 'cwd'>,
@@ -154,8 +160,20 @@ export const requireSecondTarget = (
   return target;
 };
 
-export const result = (context: DomainHandlerContext, payload: unknown, human: string): CliResult =>
-  createResult(0, context.json ? stringifyJSON(payload) : human);
+export const result = (
+  context: DomainHandlerContext,
+  payload: unknown,
+  human: string | (() => string)
+): CliResult =>
+  createResult(
+    0,
+    context.json ? stringifyJSON(payload) : typeof human === 'function' ? human() : human
+  );
+
+export const rawResult = (content: string): CliResult => ({
+  ...createResult(0, content),
+  rawStdout: true,
+});
 
 export const formatObject = (value: unknown): string => JSON.stringify(value, null, 2);
 
@@ -188,63 +206,6 @@ export const formatLabeledList = (label: string, items: readonly string[] | unde
   items && items.length > 0
     ? [`${label}:`, ...items.map((item) => `- ${item}`)].join('\n')
     : `${label}: none`;
-
-const quoteCliValue = (value: string): string => {
-  const controls = /[\p{Cc}\u202a-\u202e\u2066-\u2069]/u;
-  if (controls.test(value)) {
-    if (process.platform === 'win32') {
-      // PowerShell expressions avoid embedding terminal-active characters.
-      const pieces: string[] = [];
-      let plain = '';
-      for (const character of value) {
-        if (controls.test(character)) {
-          pieces.push(`'${plain.replaceAll("'", "''")}'`, `[char]${character.codePointAt(0)}`);
-          plain = '';
-        } else plain += character;
-      }
-      pieces.push(`'${plain.replaceAll("'", "''")}'`);
-      return `(${pieces.join(' + ')})`;
-    }
-    // POSIX sh has no ANSI-C quotes. Encode active controls with printf while
-    // keeping literal quoted newlines, including trailing ones, intact.
-    let quoted = "'";
-    for (const character of value) {
-      if (controls.test(character) && character !== '\n' && character !== '\t') {
-        const bytes = [...Buffer.from(character)]
-          .map((byte) => `\\${byte.toString(8).padStart(3, '0')}`)
-          .join('');
-        quoted += `'"$(command printf '${bytes}')"'`;
-      } else quoted += character === "'" ? "'\\''" : character;
-    }
-    return `${quoted}'`;
-  }
-  return value.length > 0 &&
-    (process.platform === 'win32' ? /^[A-Za-z0-9._@:/\\=-]+$/ : /^[A-Za-z0-9._@:/=-]+$/).test(value)
-    ? value
-    : `'${value.replaceAll("'", process.platform === 'win32' ? "''" : "'\\''")}'`;
-};
-
-export const formatConfirmCommand = (parts: readonly string[]): string => {
-  const tokens: string[] = [];
-  let literal = false;
-  for (let index = 0; index < parts.length; index += 1) {
-    const part = parts[index];
-    if (part === '--') literal = true;
-    const value = parts[index + 1];
-    if (
-      !literal &&
-      (VALUE_OPTIONS as readonly string[]).includes(part) &&
-      value !== undefined &&
-      (value.startsWith('--') || value === '-h' || value === '-V')
-    ) {
-      tokens.push(quoteCliValue(`${part}=${value}`));
-      index += 1;
-    } else {
-      tokens.push(quoteCliValue(part));
-    }
-  }
-  return tokens.join(' ');
-};
 
 export const formatCounts = (items: Record<string, number>): string => {
   const lines = Object.entries(items)

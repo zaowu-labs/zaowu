@@ -6,6 +6,7 @@
   "additionalProperties": true,
   "required": ["schemaVersion", "status", "filePath", "workflow", "policy", "sandbox", "warnings"],
   "properties": {
+    "strictPassed": { "type": "boolean" },
     "schemaVersion": {
       "const": 1
     },

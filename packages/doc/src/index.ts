@@ -1,5 +1,7 @@
 import path from 'node:path';
 import { extractDocx } from './docx.js';
+import { scanDocumentMarkdown } from './markdown-links.js';
+import { readHtml } from './html.js';
 import { extractPdf } from './pdf.js';
 import {
   assertSafeOutputPath,
@@ -134,94 +136,10 @@ const assertSupportedDocument = (filePath: string): void => {
   }
 };
 
-const stripHtmlBlocks = (html: string): string => {
-  const uncommented: string[] = [];
-  let cursor = 0;
-  while (true) {
-    const start = html.indexOf('<!--', cursor);
-    if (start < 0) {
-      uncommented.push(html.slice(cursor));
-      break;
-    }
-    uncommented.push(html.slice(cursor, start));
-    const end = html.indexOf('-->', start + 4);
-    if (end < 0) break;
-    cursor = end + 3;
-  }
-  const content = uncommented.join('');
-  const chunks: string[] = [];
-  const open = /<(head|script|style)\b[^<>]*>/gi;
-  cursor = 0;
-  let match: RegExpExecArray | null;
-  while ((match = open.exec(content))) {
-    chunks.push(content.slice(cursor, match.index));
-    const close = new RegExp(`</${match[1]}\\s*>`, 'gi');
-    close.lastIndex = open.lastIndex;
-    const end = close.exec(content);
-    cursor = end ? close.lastIndex : content.length;
-    open.lastIndex = cursor;
-    if (!end) break;
-  }
-  chunks.push(content.slice(cursor));
-  return chunks.join('');
-};
-
-const stripHtmlTags = (html: string): string => {
-  let clean = stripHtmlBlocks(html);
-  clean = clean.replace(
-    /<h([1-6])\b[^<>]*>/gi,
-    (_match, level: string) => `${'#'.repeat(Number(level))} `
-  );
-  clean = clean.replace(/<\/h[1-6]>\s*/gi, '\n');
-  clean = clean.replace(/<\/t[dh]>\s*/gi, ' | ');
-  clean = clean.replace(/<\/tr>\s*/gi, '\n');
-  clean = clean.replace(/<\/(p|div|li)>\s*/gi, '\n');
-  clean = clean.replace(/<br\s*\/?>\s*/gi, '\n');
-  clean = clean.replace(/<[^<>]*>/g, ' ');
-  const decodeCodePoint = (match: string, codePoint: number): string => {
-    if (!Number.isInteger(codePoint) || codePoint <= 0 || codePoint > 0x10ffff) {
-      return match;
-    }
-
-    try {
-      return String.fromCodePoint(codePoint);
-    } catch {
-      return match;
-    }
-  };
-
-  // Decode numeric entities generically, then named entities. `&amp;` is
-  // decoded last so `&amp;#60;` stays literal text instead of becoming `<`.
-  clean = clean
-    .replaceAll('&nbsp;', ' ')
-    .replace(/&#x([0-9a-f]+);/gi, (match, hex: string) =>
-      decodeCodePoint(match, Number.parseInt(hex, 16))
-    )
-    .replace(/&#(\d+);/g, (match, decimal: string) =>
-      decodeCodePoint(match, Number.parseInt(decimal, 10))
-    )
-    .replaceAll('&lt;', '<')
-    .replaceAll('&gt;', '>')
-    .replaceAll('&quot;', '"')
-    .replaceAll('&apos;', "'")
-    .replaceAll('&amp;', '&');
-  return clean
-    .split(/\r?\n/)
-    .map((line) =>
-      line
-        .replace(/\s+\|\s*$/g, '')
-        .replace(/\s+\|\s+/g, ' | ')
-        .trim()
-    )
-    .filter((line, idx, arr) => line || (idx > 0 && arr[idx - 1]))
-    .join('\n')
-    .trim();
-};
-
 const readTextDocument = async (
   filePath: string,
   format?: 'markdown' | 'text'
-): Promise<string> => {
+): Promise<{ content: string; html?: ReturnType<typeof readHtml> }> => {
   assertSupportedDocument(filePath);
   const extension = path.extname(filePath).toLowerCase();
 
@@ -241,6 +159,7 @@ const readTextDocument = async (
   });
   try {
     let content: string;
+    let html: ReturnType<typeof readHtml> | undefined;
     if (extension === '.pdf') content = await extractPdf(buffer);
     else if (extension === '.docx') content = await extractDocx(buffer, format ?? 'markdown');
     else {
@@ -254,7 +173,10 @@ const readTextDocument = async (
         },
         { preserveBom: true }
       );
-      content = extension === '.html' || extension === '.htm' ? stripHtmlTags(text) : text;
+      if (extension === '.html' || extension === '.htm') {
+        html = readHtml(text, format);
+        content = html.content;
+      } else content = text;
     }
     if (content.length > 2_000_000) {
       throw new ZaoWuError({
@@ -272,7 +194,7 @@ const readTextDocument = async (
         fix: 'Run OCR in your PDF editor and export a searchable PDF or text file, then try again.',
       });
     }
-    return stripUtf8Bom(content);
+    return { content: stripUtf8Bom(content), html };
   } catch (error) {
     if (error instanceof ZaoWuError) throw error;
     throw new ZaoWuError({
@@ -300,16 +222,41 @@ const assertSafeDocumentOutputPath = (inputPath: string, outputPath: string): Pr
     },
   });
 
-const getTitle = (content: string, filePath: string): string =>
-  parseHeadings(content).find((heading) => heading.level === 1)?.title ?? path.basename(filePath);
-
-const getWords = (content: string): string[] => content.match(/[\p{L}\p{N}_-]+/gu) ?? [];
-
-const getFirstMeaningfulLines = (content: string, count: number): string[] =>
-  scanMarkdown(content).prose.slice(0, count);
+const countWords = (content: string): number => {
+  let count = 0;
+  let segmenter: Intl.Segmenter | undefined;
+  for (const [run] of content.matchAll(/[\p{L}\p{N}][\p{L}\p{M}\p{N}_-]*/gu)) {
+    if (!/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(run)) {
+      count++;
+      continue;
+    }
+    segmenter ??= new Intl.Segmenter('zh', { granularity: 'word' });
+    // Node 20 copies segment input when iterating. Bound each slice and carry
+    // its last word into the next slice so ordinary words survive boundaries.
+    let start = 0;
+    while (start < run.length) {
+      let end = Math.min(start + 4096, run.length);
+      if (end < run.length && /[\uD800-\uDBFF]/u.test(run[end - 1])) end--;
+      let next = end;
+      for (const part of segmenter.segment(run.slice(start, end))) {
+        if (
+          end < run.length &&
+          part.index > 0 &&
+          start + part.index + part.segment.length === end
+        ) {
+          next = start + part.index;
+          break;
+        }
+        if (part.isWordLike) count++;
+      }
+      start = next;
+    }
+  }
+  return count;
+};
 
 const getFrontmatter = (content: string): Record<string, string> => {
-  const lines = content.split(/\r?\n/);
+  const lines = content.split(/\r\n|[\r\n]/);
 
   if (lines[0] !== '---') {
     return {};
@@ -337,30 +284,27 @@ const getFrontmatter = (content: string): Record<string, string> => {
 const parseHeadings = (content: string): DocumentOutlineItem[] => scanMarkdown(content).headings;
 
 export const summarizeDocument = async (filePath: string): Promise<DocumentSummary> => {
-  const content = await readTextDocument(filePath);
-  const lines = content.split(/\r?\n/);
-  const words = getWords(content);
-  const summaryLines = getFirstMeaningfulLines(content, 3);
+  const { content, html } = await readTextDocument(filePath);
+  const lines = content.split(/\r\n|[\r\n]/);
+  const scan = html ?? scanMarkdown(content);
+  const summaryLines = scan.prose.slice(0, 3);
 
   return {
     schemaVersion: 1,
     status: 'ok',
     filePath,
     method: 'extractive',
-    title: getTitle(content, filePath),
+    title: scan.headings.find((heading) => heading.level === 1)?.title ?? path.basename(filePath),
     lineCount: lines.length,
-    wordCount: words.length,
+    wordCount: countWords(content),
     summary: summaryLines.length > 0 ? summaryLines.join(' ') : 'No summary text found.',
   };
 };
 
 export const extractDocument = async (filePath: string): Promise<DocumentExtract> => {
-  const content = await readTextDocument(filePath);
-  const scan = scanMarkdown(content);
+  const { content, html } = await readTextDocument(filePath);
+  const { scan, links } = html ? { scan: html, links: html.links } : scanDocumentMarkdown(content);
   const headings = scan.headings.map((heading) => heading.title);
-  const links = [...content.matchAll(/(?<!\\)\[(?:\\.|[^[\]\\])+\]\(([^)]+)\)/gmu)].map((match) =>
-    match[1].trim()
-  );
   const codeBlockCount = scan.codeBlockCount;
 
   return {
@@ -369,19 +313,19 @@ export const extractDocument = async (filePath: string): Promise<DocumentExtract
     filePath,
     headings,
     links,
-    codeBlockCount: Math.floor(codeBlockCount),
-    frontmatter: getFrontmatter(content),
+    codeBlockCount,
+    frontmatter: html ? {} : getFrontmatter(content),
   };
 };
 
 export const outlineDocument = async (filePath: string): Promise<DocumentOutline> => {
-  const content = await readTextDocument(filePath);
+  const { content, html } = await readTextDocument(filePath);
 
   return {
     schemaVersion: 1,
     status: 'ok',
     filePath,
-    outline: parseHeadings(content),
+    outline: html?.headings ?? parseHeadings(content),
   };
 };
 
@@ -400,10 +344,10 @@ export const searchDocument = async (
     });
   }
 
-  const content = await readTextDocument(filePath);
+  const { content } = await readTextDocument(filePath);
   const lowerKeyword = trimmedKeyword.toLowerCase();
   const matches = content
-    .split(/\r?\n/)
+    .split(/\r\n|[\r\n]/)
     .map((line, index) => ({
       line: index + 1,
       text: line.trim(),
@@ -431,13 +375,10 @@ export const convertDocument = async (
   const format =
     options.format ??
     (path.extname(options.outputPath ?? '').toLowerCase() === '.txt' ? 'text' : 'markdown');
-  const content = await readTextDocument(inputPath, format);
+  const { content } = await readTextDocument(inputPath, format);
   const converted =
-    format === 'text' &&
-    ['.md', '.markdown', '.html', '.htm'].includes(path.extname(inputPath).toLowerCase())
-      ? content
-          .replace(/^#{1,6}\s+/gmu, '')
-          .replace(/(?<!\\)\[([^[\]\r\n]+)\]\([^)\r\n]+\)/gmu, '$1')
+    format === 'text' && ['.md', '.markdown'].includes(path.extname(inputPath).toLowerCase())
+      ? scanDocumentMarkdown(content).text
       : content;
 
   if (options.outputPath && options.yes) {

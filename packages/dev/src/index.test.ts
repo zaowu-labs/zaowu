@@ -83,7 +83,10 @@ describe('dev domain', () => {
       },
       message: 'feat(dev): update dev',
       findings: [],
-      recommendedChecks: ['corepack pnpm build', 'corepack pnpm test'],
+      recommendedChecks: [
+        'git diff --cached --check',
+        "Run the project's checks for the changed code.",
+      ],
     });
   });
 
@@ -241,7 +244,7 @@ describe('dev domain', () => {
           line: 2,
         },
       ],
-      recommendedChecks: ['corepack pnpm build', 'corepack pnpm test'],
+      recommendedChecks: ['git diff --check', "Run the project's checks for the changed code."],
     });
   });
 
@@ -313,10 +316,7 @@ describe('dev domain', () => {
         },
       ],
       recommendedChecks: [
-        'corepack pnpm build',
-        'corepack pnpm test',
-        'corepack pnpm lint',
-        'corepack pnpm format:check',
+        'Inspect the untracked files, then stage the intended paths and run zw dev review --staged.',
       ],
     });
   });

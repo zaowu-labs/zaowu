@@ -1,9 +1,10 @@
-import { lstat, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
+import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import YAML from 'yaml';
 import {
   hashOperationContent,
   createOperationPlan,
+  decodeTextBytes,
   isPathEscapingDirectory,
   readBoundedFile,
   stripUtf8Bom,
@@ -25,6 +26,12 @@ import type {
   AutomationWorkflowPermissions,
   ParsedAutomationWorkflow,
 } from './contracts.js';
+import {
+  checkWriteTargets,
+  resolveSandboxedWriteTarget,
+  workflowStepError,
+  writeTargetError,
+} from './write-targets.js';
 import { checkShellSafety } from './shell-safety.js';
 
 export * from './contracts.js';
@@ -181,14 +188,6 @@ const workflowParseError = (why: string, fix: string): ZaoWuError =>
   new ZaoWuError({
     code: 'WORKFLOW_PARSE_FAILED',
     message: 'Could not parse workflow.',
-    why,
-    fix,
-  });
-
-const workflowStepError = (stepName: string, why: string, fix: string): ZaoWuError =>
-  new ZaoWuError({
-    code: 'WORKFLOW_STEP_FAILED',
-    message: `Workflow step \`${stepName}\` failed.`,
     why,
     fix,
   });
@@ -439,38 +438,6 @@ const resolveWorkflowWritePath = (
   return { targetPath };
 };
 
-const resolveSandboxedWriteTarget = async (
-  workflowDirectory: string,
-  targetPath: string,
-  stepName: string
-): Promise<string> => {
-  let realWorkflowDirectory: string;
-  let realTargetDirectory: string;
-
-  try {
-    [realWorkflowDirectory, realTargetDirectory] = await Promise.all([
-      realpath(workflowDirectory),
-      realpath(path.dirname(targetPath)),
-    ]);
-  } catch {
-    throw workflowStepError(
-      stepName,
-      `ZaoWu could not resolve the real workflow or target directory for \`${targetPath}\`.`,
-      'Use an existing directory inside the workflow directory, then try again.'
-    );
-  }
-
-  if (isPathEscapingDirectory(realWorkflowDirectory, realTargetDirectory)) {
-    throw workflowStepError(
-      stepName,
-      `ZaoWu refused to follow a linked directory outside the workflow sandbox for \`${targetPath}\`.`,
-      'Choose a writeFile.path whose parent directory resolves inside the workflow directory.'
-    );
-  }
-
-  return path.join(realTargetDirectory, path.basename(targetPath));
-};
-
 const createStepOperationPlan = (step: {
   action: AutomationPlanStep['action'];
   preview: string;
@@ -620,23 +587,32 @@ export const validateWorkflowContent = (
   };
 };
 
-const readWorkflowFile = async (filePath: string): Promise<string> =>
-  (
-    await readBoundedFile(filePath, 4 * 1024 * 1024, {
-      failed: {
-        code: 'WORKFLOW_READ_FAILED',
-        message: 'Could not read workflow file.',
-        why: `ZaoWu could not read \`${filePath}\` as a regular file.`,
-        fix: 'Check the path and file permissions, then try again.',
-      },
-      tooLarge: {
-        code: 'WORKFLOW_PARSE_FAILED',
-        message: 'Workflow file is too large.',
-        why: 'Workflow input exceeds four MiB before parsing; text remains limited to one million characters.',
-        fix: 'Split the workflow into smaller files.',
-      },
-    })
-  ).toString('utf8');
+const readWorkflowFile = async (filePath: string): Promise<string> => {
+  const bytes = await readBoundedFile(filePath, 4 * 1024 * 1024, {
+    failed: {
+      code: 'WORKFLOW_READ_FAILED',
+      message: 'Could not read workflow file.',
+      why: `ZaoWu could not read \`${filePath}\` as a regular file.`,
+      fix: 'Check the path and file permissions, then try again.',
+    },
+    tooLarge: {
+      code: 'WORKFLOW_PARSE_FAILED',
+      message: 'Workflow file is too large.',
+      why: 'Workflow input exceeds four MiB before parsing; text remains limited to one million characters.',
+      fix: 'Split the workflow into smaller files.',
+    },
+  });
+  return decodeTextBytes(
+    bytes,
+    {
+      code: 'WORKFLOW_PARSE_FAILED',
+      message: 'Could not decode workflow text.',
+      why: 'The workflow contains malformed text or a NUL character.',
+      fix: 'Save the workflow as UTF-8 or as UTF-16 with a byte-order mark, then preview it again.',
+    },
+    { preserveBom: true }
+  );
+};
 
 export const validateWorkflowFile = async (filePath: string): Promise<AutomationValidationResult> =>
   validateWorkflowContent(await readWorkflowFile(filePath), filePath);
@@ -799,88 +775,14 @@ export const planWorkflowContent = (
   };
 };
 
-export const planWorkflowFile = async (filePath: string): Promise<AutomationPlanResult> =>
-  planWorkflowContent(await readWorkflowFile(filePath), filePath);
-
-const writeTargetError = (step: AutomationPlanStep, exists: boolean): ZaoWuError =>
-  workflowStepError(
-    step.name,
-    exists
-      ? `ZaoWu refused to overwrite existing file \`${step.targetPath}\`.`
-      : `ZaoWu could not access the write target \`${step.targetPath}\`.`,
-    exists
-      ? 'Choose a new writeFile.path or remove the existing file yourself first.'
-      : 'Check the workflow directory permissions, then try again.'
-  );
-
-const duplicateWriteTarget = (step: AutomationPlanStep, target: string): ZaoWuError =>
-  workflowStepError(
-    step.name,
-    `Several workflow steps target \`${target}\`.`,
-    'Give each writeFile step a different output path.'
-  );
-
-const checkWriteTargets = async (plan: AutomationPlanResult): Promise<void> => {
-  const groups = new Map<string, Map<string, AutomationPlanStep>>();
+export const planWorkflowFile = async (filePath: string): Promise<AutomationPlanResult> => {
+  const plan = planWorkflowContent(await readWorkflowFile(filePath), filePath);
+  const targets = await checkWriteTargets(plan, 'preview');
   for (const step of plan.steps) {
-    if (
-      step.blocked ||
-      step.action !== 'writeFile' ||
-      !step.targetPath ||
-      !step.contentSha256 ||
-      !plan.workflow.steps[step.index - 1]?.writeFile
-    )
-      continue;
-    const target = await resolveSandboxedWriteTarget(
-      plan.sandbox.workflowDirectory,
-      step.targetPath,
-      step.name
-    );
-    const directory = path.dirname(target);
-    const foldedName = path.basename(target).normalize('NFC').toLowerCase().toUpperCase();
-    const key = path.join(directory, foldedName);
-    const group = groups.get(key) ?? new Map<string, AutomationPlanStep>();
-    if (group.has(target)) throw duplicateWriteTarget(step, target);
-    group.set(target, step);
-    groups.set(key, group);
-    try {
-      await lstat(target);
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') continue;
-      throw writeTargetError(step, false);
-    }
-    throw writeTargetError(step, true);
+    const resolved = targets.get(step.index);
+    if (resolved) step.resolvedTargetPath = resolved;
   }
-
-  // Case and Unicode equivalence depend on the destination filesystem. Only
-  // probe ambiguous names, under a private directory on that same filesystem.
-  for (const [key, group] of groups) {
-    if (group.size < 2) continue;
-    const directory = path.dirname(key);
-    let probe: string;
-    try {
-      probe = await mkdtemp(path.join(directory, '.zaowu-preflight-'));
-    } catch {
-      throw workflowStepError(
-        group.values().next().value!.name,
-        `ZaoWu could not check similar output names inside \`${directory}\`.`,
-        'Check directory permissions or choose distinct writeFile names, then try again.'
-      );
-    }
-    try {
-      for (const [target, step] of group) {
-        try {
-          await writeFile(path.join(probe, path.basename(target)), '', { flag: 'wx' });
-        } catch (error) {
-          if ((error as NodeJS.ErrnoException).code === 'EEXIST')
-            throw duplicateWriteTarget(step, target);
-          throw writeTargetError(step, false);
-        }
-      }
-    } finally {
-      await rm(probe, { recursive: true, force: true });
-    }
-  }
+  return plan;
 };
 
 export const runWorkflowPlan = async (
@@ -917,7 +819,7 @@ export const runWorkflowPlan = async (
 
   // Check known destination conflicts before any confirmed step creates a file.
   // Each write still resolves the sandbox and uses exclusive creation at execution.
-  if (options.yes) await checkWriteTargets(plan);
+  if (options.yes) await checkWriteTargets(plan, 'execute');
 
   for (const step of plan.steps) {
     if (step.blocked) {
@@ -958,7 +860,8 @@ export const runWorkflowPlan = async (
       const sandboxedTarget = await resolveSandboxedWriteTarget(
         plan.sandbox.workflowDirectory,
         step.targetPath,
-        step.name
+        step.name,
+        step.resolvedTargetPath
       );
 
       try {
@@ -982,6 +885,7 @@ export const runWorkflowPlan = async (
     executed,
     skipped,
     receipts,
+    plannedSteps: plan.steps,
   };
 };
 

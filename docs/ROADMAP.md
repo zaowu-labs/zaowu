@@ -3,14 +3,14 @@
 This roadmap keeps ZaoWu focused while the foundation is still young. It is not a
 release promise. It is the preferred order of work.
 
-## Current delivery status (1.3.1)
+## Current delivery status (1.4.0)
 
 The numbered phases below describe product areas, not unfinished work in a strict
 sequence. Configuration, real model adapters with streaming/cancellation, developer
 previews, rich-document/table handling, bounded workflow writes, and local plugin
 metadata already exist. Saved AI answers complete the first file-to-model output
 loop, and [1.2.1 improves AI review evidence checks](reviews/2026-10-30-review-integrity.md).
-The current CLI includes macOS setup diagnostics, plain-text AI pipelines,
+Version 1.4.0 adds bilingual task search, inherited output preferences, strict diagnostics and human-readable document and table reports. The current CLI includes macOS setup diagnostics, plain-text AI pipelines,
 UTF-16 document and spreadsheet imports, and previewed CSV/TSV exports.
 Git sync checks for local work that a reset would discard, including filename
 collisions on case-insensitive volumes. See the [release history](../CHANGELOG.md).

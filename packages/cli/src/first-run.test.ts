@@ -29,6 +29,34 @@ const writeGlobal = async (content: string): Promise<void> => {
 };
 
 describe('help discovery', () => {
+  it('offers a working local first result before setup', async () => {
+    const help = await executeCli([], { cwd });
+    expect(help.stdout).toContain('zw teach plan "Git staging"');
+    const lesson = await executeCli(['teach', 'plan', 'Git staging'], { cwd });
+    expect(lesson.stdout).toContain('Topic: Git staging');
+    expect(await readdir(cwd)).toEqual([]);
+  });
+
+  it.each([
+    [['docotr'], 'zw doctor --help'],
+    [['data', 'sampl'], 'zw data sample --help'],
+    [['help', 'dev', 'syncc'], 'zw dev sync --help'],
+  ])('offers help for %j without running the suggestion', async (args, expected) => {
+    const commandRunner = vi.fn();
+    const res = await executeCli([...args, '--json'], { cwd, commandRunner });
+    expect(res.exitCode).toBe(1);
+    expect(JSON.parse(res.stderr).error.fix).toContain(expected);
+    expect(commandRunner).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['help', 'doc', 'search', 'extra'],
+    ['help', 'init', 'extra'],
+  ])('rejects extra help topics: %s %s %s', async (...args) => {
+    const res = await executeCli([...args, '--json'], { cwd });
+    expect(res.exitCode).toBe(1);
+    expect(JSON.parse(res.stderr).error.code).toBe('ARGUMENT_UNEXPECTED');
+  });
   it.each([['init'], ['doctor'], ['data'], ['data', 'schema'], ['ai', 'ask']])(
     'resolves a help query for %j without running the command',
     async (...target) => {
@@ -247,5 +275,49 @@ describe('configuration discovery and recovery', () => {
     const result = await executeCli(['init', '--yes', '--dry-run', '--json'], { cwd });
     expect(JSON.parse(result.stdout).dryRun).toBe(true);
     expect(await readdir(cwd)).not.toContain('zw.yml');
+  });
+});
+
+describe('strict diagnostic reports', () => {
+  it('keeps a completed failing diagnostic on stdout and respects optional tools', async () => {
+    const options = {
+      cwd,
+      platform: 'linux' as const,
+      nodeVersion: '20.19.0',
+      commandRunner: (cmd: string) => {
+        if (cmd === 'git') return 'git version 2.44.0';
+        throw Error();
+      },
+    };
+    const run = () => executeCli(['doctor', '--strict', '--json'], options);
+    const missing = await run();
+    expect(missing.exitCode).toBe(1);
+    expect(missing.stderr).toBe('');
+    expect(JSON.parse(missing.stdout)).toMatchObject({ status: 'warning', strictPassed: false });
+    await executeCli(['init', '--yes'], { cwd });
+    const healthy = await run();
+    expect(healthy.exitCode).toBe(0);
+    expect(JSON.parse(healthy.stdout).strictPassed).toBe(true);
+  });
+
+  it('checks config, manifests and workflows with a scriptable exit status', async () => {
+    await writeFile(path.join(cwd, 'zw.yml'), 'version: 1\n');
+    await writeFile(path.join(cwd, 'workflow.yml'), 'version: 1\nname: review\nsteps: []\n');
+    for (const args of [
+      ['config', 'validate'],
+      ['auto', 'validate', 'workflow.yml'],
+      ['auto', 'plan', 'workflow.yml'],
+      ['plugin', 'validate', './missing.json'],
+    ]) {
+      const ordinary = await executeCli([...args, '--json'], { cwd });
+      const strict = await executeCli([...args, '--strict', '--json'], { cwd });
+      expect(ordinary.exitCode).toBe(0);
+      expect(strict.exitCode).toBe(1);
+      expect(strict.stderr).toBe('');
+      expect(JSON.parse(strict.stdout)).toEqual({
+        ...JSON.parse(ordinary.stdout),
+        strictPassed: false,
+      });
+    }
   });
 });

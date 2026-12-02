@@ -42,6 +42,9 @@
         "type": "string"
       }
     },
+    "plannedSteps": {
+      "$ref": "https://schemas.zaowu.dev/zaowu.command.auto-plan.schema.json#/properties/steps"
+    },
     "skipped": {
       "type": "array",
       "items": {

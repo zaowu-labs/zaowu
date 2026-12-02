@@ -28,6 +28,62 @@
     },
     "action": {
       "type": "string"
+    },
+    "command": {
+      "type": "string"
+    },
+    "example": {
+      "type": "string"
+    },
+    "helpCommand": {
+      "type": "string"
+    },
+    "options": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "summaryZh": {
+      "type": "string"
+    },
+    "query": {
+      "type": "string"
+    },
+    "matches": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/guide"
+      }
+    }
+  },
+  "$defs": {
+    "guide": {
+      "type": "object",
+      "required": ["command", "example", "helpCommand", "options", "summaryZh", "summary"],
+      "properties": {
+        "command": {
+          "type": "string"
+        },
+        "example": {
+          "type": "string"
+        },
+        "helpCommand": {
+          "type": "string"
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "summaryZh": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        }
+      }
     }
   }
 }

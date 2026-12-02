@@ -43,11 +43,18 @@ No data is silently truncated to fit a limit.
 Numeric `count`, `min`, `max`, and `average` use finite numeric cells only;
 `missingCount` and `nonNumericCount` explain excluded cells. Leading-zero IDs,
 units such as `20kg`, and numeric overflow remain non-numeric source values.
-A scaled compensated mean avoids overflow on finite extreme values.
+Analysis accepts grouped quantities such as `1,000` and `-2,500.50`. Currency
+and percentages retain separate types. Statistics require a decimal round trip through the JSON number
+representation. Values emitted as fixed-point integers must also match the
+exact binary integer, regardless of input spelling. Extreme scientific
+measurements use finite floating-point statistics. Underflow and overflow
+are excluded. When any are
+excluded, `precisionExcludedByColumn` gives counts even for columns with
+no usable numbers. A scaled compensated mean avoids overflow on finite extreme values.
 
 Extra unnamed columns receive stable `column_N` headers instead of losing data.
 JSON accepts UTF-8 objects or arrays of objects, preserves nested values as JSON
-cell text, and rejects primitive/mixed arrays. CSV and TSV accept UTF-8 and
+cell text, retains original numeric tokens even inside nested values, and rejects primitive/mixed arrays. CSV and TSV accept UTF-8 and
 BOM-marked UTF-16 in either byte order, including tab-delimited Unicode text
 exported from spreadsheets. Invalid byte sequences, embedded NULs, and
 unclosed or misplaced CSV quotes produce a read error.

@@ -1,3 +1,4 @@
+import { declaredValueIssues } from './declared-values.js';
 import {
   assertExpectedConfigContent,
   MAX_CONFIG_BYTES,
@@ -287,14 +288,20 @@ export const getGlobalConfigPath = (): string => {
   return path.join(home, '.config', 'zaowu', 'config.yml');
 };
 
-export const loadGlobalConfig = async (): Promise<ZaoWuConfig | null> => {
+const readGlobalLayer = async (
+  warnings?: string[],
+  onRead?: (path: string) => void
+): Promise<ZaoWuConfig | null> => {
   const globalPath = getGlobalConfigPath();
   if (await isConfigCandidate(globalPath)) {
     const loaded = await loadConfig(globalPath);
-    return parseConfig(loaded.content, globalPath);
+    onRead?.(globalPath);
+    return readConfigLayer(loaded, { warnings });
   }
   return null;
 };
+
+export const loadGlobalConfig = (): Promise<ZaoWuConfig | null> => readGlobalLayer();
 
 export const mergeConfigs = (global: ZaoWuConfig, project: ZaoWuConfig): ZaoWuConfig => {
   return {
@@ -500,8 +507,6 @@ const getObject = (value: unknown): Record<string, unknown> =>
 const getString = (value: unknown, fallback: string): string =>
   typeof value === 'string' && value.trim() ? value.trim() : fallback;
 
-const getOutput = (value: unknown): 'human' | 'json' => (value === 'json' ? 'json' : 'human');
-
 /**
  * Returns 1 for a supported declared version, null when no version is
  * declared, and throws for anything else.
@@ -653,9 +658,31 @@ const getValidationWarnings = (config: ZaoWuConfig): string[] => {
   return warnings;
 };
 
-export const parseConfig = (content: string, filePath = 'zw.yml'): ZaoWuConfig => {
+const readConfigLayer = (
+  { content, filePath }: LoadedConfig,
+  {
+    base,
+    warnings,
+    repairKey,
+  }: { base?: ZaoWuConfig | null; warnings?: string[]; repairKey?: ConfigKey } = {}
+): ZaoWuConfig => {
   const parsed = parseConfigObject(content, filePath);
   assertNoSecretKeys(parsed);
+  const issues = declaredValueIssues(parsed, YAML_CONFIG_LAYOUT, repairKey);
+  if (warnings) {
+    warnings.push(
+      ...issues
+        .concat(
+          collectUnknownConfigKeys(parsed).map((key) => 'Unknown configuration key: ' + key + '.')
+        )
+        .map((issue) => filePath + ': ' + issue)
+    );
+  } else if (issues.length) {
+    throw configValueInvalidError(
+      filePath + ': ' + issues.join(' '),
+      'Correct the named fields in the config file, then run zw config validate.'
+    );
+  }
 
   const project = getObject(parsed.project);
   const ai = getObject(parsed.ai);
@@ -666,20 +693,29 @@ export const parseConfig = (content: string, filePath = 'zw.yml'): ZaoWuConfig =
   return {
     version: getVersion(parsed.version),
     project: {
-      name: getString(project.name, DEFAULT_CONFIG.project.name),
+      name: getString(project.name, base?.project.name ?? DEFAULT_CONFIG.project.name),
     },
     ai: {
-      provider: typeof provider === 'string' && provider.trim() ? provider.trim() : null,
+      provider:
+        typeof provider === 'string' && provider.trim()
+          ? provider.trim()
+          : (base?.ai.provider ?? null),
     },
     defaults: {
-      output: getOutput(defaults.output),
+      output:
+        defaults.output === 'json' || defaults.output === 'human'
+          ? defaults.output
+          : (base?.defaults.output ?? 'human'),
     },
     paths: {
-      workspace: getString(paths.workspace, DEFAULT_CONFIG.paths.workspace),
-      cache: getString(paths.cache, DEFAULT_CONFIG.paths.cache),
+      workspace: getString(paths.workspace, (base ?? DEFAULT_CONFIG).paths.workspace),
+      cache: getString(paths.cache, (base ?? DEFAULT_CONFIG).paths.cache),
     },
   };
 };
+
+export const parseConfig = (content: string, filePath = 'zw.yml'): ZaoWuConfig =>
+  readConfigLayer({ content, filePath });
 
 const KNOWN_CONFIG_KEYS: Record<string, readonly string[] | null> = {
   version: null,
@@ -756,13 +792,13 @@ export const findConfigPathOrThrow = async (cwd?: string): Promise<string> => {
   return filePath;
 };
 
-export const loadResolvedConfig = async (cwd?: string): Promise<ResolvedConfig> => {
-  const filePath = await findConfigPathOrThrow(cwd);
+const resolveProjectConfig = async (
+  filePath: string,
+  warnings?: string[]
+): Promise<ResolvedConfig> => {
   const loaded = await loadConfig(filePath);
-  const projectConfig = parseConfig(loaded.content, loaded.filePath);
-
-  const globalConfig = await loadGlobalConfig();
-  const mergedConfig = globalConfig ? mergeConfigs(globalConfig, projectConfig) : projectConfig;
+  const base = await readGlobalLayer(warnings);
+  const mergedConfig = readConfigLayer(loaded, { base, warnings });
 
   return {
     schemaVersion: 1,
@@ -771,9 +807,13 @@ export const loadResolvedConfig = async (cwd?: string): Promise<ResolvedConfig> 
   };
 };
 
+export const loadResolvedConfig = async (cwd?: string): Promise<ResolvedConfig> =>
+  resolveProjectConfig(await findConfigPathOrThrow(cwd));
+
 /** Optional preferences for commands that also work outside a configured project. */
 export const loadOptionalResolvedConfig = async (cwd?: string): Promise<ResolvedConfig | null> => {
-  if (await findConfigFile({ cwd })) return await loadResolvedConfig(cwd);
+  const filePath = await findConfigFile({ cwd });
+  if (filePath) return resolveProjectConfig(filePath);
   const global = await loadGlobalConfig();
   return global ? { schemaVersion: 1, filePath: getGlobalConfigPath(), config: global } : null;
 };
@@ -782,8 +822,9 @@ const getRawConfigVersion = (content: string, filePath: string): number | null =
   parseSupportedConfigVersion(parseConfigObject(content, filePath).version);
 
 export const validateResolvedConfig = async (cwd?: string): Promise<ConfigValidationResult> => {
-  const resolved = await loadResolvedConfig(cwd);
-  const warnings = getValidationWarnings(resolved.config);
+  const warnings: string[] = [];
+  const resolved = await resolveProjectConfig(await findConfigPathOrThrow(cwd), warnings);
+  warnings.push(...getValidationWarnings(resolved.config));
 
   return {
     schemaVersion: 1,
@@ -834,7 +875,14 @@ export const setResolvedConfigValue = async (
   }
   options.onInput?.(originalContent);
   if (options.yes) assertExpectedConfigContent(originalContent, options.expectedInputContent);
-  if (originalContent !== null) currentConfig = parseConfig(loadedContent, filePath);
+  if (originalContent !== null)
+    currentConfig = readConfigLayer(
+      { content: loadedContent, filePath },
+      {
+        base: options.global ? null : await readGlobalLayer(undefined, options.onPreferenceRead),
+        repairKey: configKey,
+      }
+    );
 
   const nextConfig = withConfigValue(currentConfig, configKey, normalizedValue);
 
@@ -853,7 +901,32 @@ export const setResolvedConfigValue = async (
       assertNoUnknownConfigKeysOnRewrite(loadedContent, filePath);
     }
 
-    content = serializeConfig(nextConfig, filePath);
+    // An edit to a sparse file must not turn inherited fields into overrides.
+    if (originalContent === null) {
+      content = serializeConfig(nextConfig, filePath);
+    } else {
+      const keys = configKey.split('.');
+      const fieldValue = configKey === 'version' ? 1 : normalizedValue;
+      if (extension === '.json' || path.basename(filePath) === '.zaowurc') {
+        const raw = parseConfigObject(loadedContent, filePath);
+        const [section, field] = keys;
+        if (field) raw[section] = { ...getObject(raw[section]), [field]: fieldValue };
+        else raw.version = 1;
+        content = JSON.stringify(raw, null, 2) + '\n';
+      } else {
+        const document = YAML.parseDocument(stripUtf8Bom(loadedContent));
+        if (YAML.isScalar(document.contents) && document.contents.value === null)
+          document.contents = null;
+        const [section, field] = keys;
+        if (field && YAML.isAlias(document.get(section, true))) {
+          const raw = parseConfigObject(loadedContent, filePath);
+          document.set(section, { ...getObject(raw[section]), [field]: fieldValue });
+        } else document.setIn(keys, fieldValue);
+        content = document.toString();
+        if (loadedContent.includes('\r\n')) content = content.replaceAll('\n', '\r\n');
+        if (loadedContent.startsWith('\uFEFF')) content = '\uFEFF' + content;
+      }
+    }
   }
 
   assertWritableConfigSize(content);
@@ -882,7 +955,9 @@ export const migrateResolvedConfig = async (
   options.onInput?.(loaded.content);
   if (options.yes) assertExpectedConfigContent(loaded.content, options.expectedInputContent);
   const fromVersion = getRawConfigVersion(loaded.content, loaded.filePath);
-  const config = parseConfig(loaded.content, loaded.filePath);
+  const config = readConfigLayer(loaded, {
+    base: await readGlobalLayer(undefined, options.onPreferenceRead),
+  });
   assertNoUnknownConfigKeysOnRewrite(loaded.content, filePath);
   const content = serializeConfig(config, filePath);
   const changed = fromVersion !== 1 || stripUtf8Bom(loaded.content) !== content;

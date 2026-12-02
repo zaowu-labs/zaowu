@@ -1,3 +1,5 @@
+import { COMMON_HELP } from './option-registry.js';
+import { commandGuide } from './help-discovery.js';
 import type { DomainDefinition } from '@zaowu-labs/core';
 import { DOMAIN_DEFINITIONS } from './domains.js';
 import { ACTION_HELP } from './help-text.js';
@@ -9,7 +11,8 @@ export const formatHelp = (): string => {
   const commands = formatRows([
     ['zw init', 'Preview or create a ZaoWu config file'],
     ['zw doctor', 'Check local environment health'],
-    ['zw help [domain] [action]', 'Find command help without running a command'],
+    ['zw help [domain] [action]', 'See how to use a command'],
+    ['zw help --search <keyword>', 'Find a command by task in English or Chinese'],
   ]);
   const domains = formatRows(
     DOMAIN_DEFINITIONS.map((domain) => [`zw ${domain.name}`, domain.summary])
@@ -19,6 +22,12 @@ export const formatHelp = (): string => {
 
 Usage:
   zw <command> [options]
+
+First steps:
+  1. Try a local lesson outline now: zw teach plan "Git staging"
+  2. Use your own file: zw doc summary report.md or zw data schema sales.csv
+  3. Run zw doctor to inspect setup. To save project preferences, preview zw init.
+  Find a task: zw help --search 抽样
 
 Commands:
 ${commands}
@@ -30,6 +39,8 @@ Common options (support varies by command):
   -h, --help         Show help
   -V, --version      Show version
   --json             Output machine-readable JSON
+  --human            Show a readable report for this run
+  --strict           Exit 1 on a failed diagnostic check
   --dry-run          Preview without applying changes
   --yes              Confirm an action supported by the command
   --plan-fingerprint <hash>
@@ -42,11 +53,6 @@ Examples:
   zw init --yes
   zw dev --help
   zw help data schema
-
-First steps:
-  1. Run zw init to preview a project config, then zw init --yes to create it.
-  2. Run zw doctor to inspect setup and zw ai providers to choose a provider.
-  3. Try zw doc summary <file> or zw data schema <file> for local results.
 
 Safety:
   Sensitive commands preview by default or require confirmation.
@@ -91,23 +97,22 @@ ${commands}
 Capabilities:
 ${capabilities}
 
-Global options:
-  --help             Show help
-  --json             Output machine-readable JSON
-  --dry-run          Preview without applying changes
-  --yes              Apply a safe confirmed action`;
+Common options:
+${COMMON_HELP}
+
+Help:
+  zw help ${domain.name} <action>
+  zw help ${domain.name} --search <keyword>`;
 };
 
-export const formatActionHelp = (domain: DomainDefinition, action: string): string =>
-  ACTION_HELP[domain.name]?.[action] ??
-  `ZaoWu ${toTitleCase(domain.name)} ${toTitleCase(action)}
-
-Usage:
-  zw ${domain.name} ${action} [target] [options]
-
-Options:
-  --help             Show help
-  --json             Output machine-readable JSON`;
+export const formatActionHelp = (domain: DomainDefinition, action: string): string => {
+  const entry = domain.commands.find((command) => command.name === action);
+  if (entry?.status === 'planned')
+    return 'zw ' + domain.name + ' ' + action + ' (planned)\n' + entry.summary;
+  const guide = commandGuide(domain.name + ':' + action);
+  const text = ACTION_HELP[domain.name][action];
+  return text.includes('\nExamples:\n') ? text : text + '\n\nExamples:\n  ' + guide.example;
+};
 
 export const formatInitHelp = (): string => `ZaoWu Init
 
@@ -122,8 +127,7 @@ Options:
   --yes              Create zw.yml
   --plan-fingerprint <hash>
                      Require confirmed creation to match a preview
-  --json             Output machine-readable JSON
-  --help             Show this help
+${COMMON_HELP}
 
 Examples:
   zw init
@@ -142,8 +146,8 @@ Description:
   On macOS, inspect Node architecture, Homebrew, and the first zw executable on PATH.
 
 Options:
-  --json             Output machine-readable JSON
-  --help             Show this help
+  --strict           Exit 1 when the overall diagnostic reports a warning
+${COMMON_HELP}
 
 Examples:
   zw doctor

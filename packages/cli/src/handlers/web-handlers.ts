@@ -2,7 +2,7 @@ import { fetchWebTarget, inspectWebTarget } from '@zaowu-labs/web';
 import {
   assertOperationPlanFingerprint,
   createOperationPlan,
-  formatConfirmCommand,
+  formatConfirmation,
   formatObject,
   formatOperationPlan,
   requireTarget,
@@ -25,7 +25,7 @@ export const handleWebInspect: DomainActionHandler = async (args, context) => {
 
   const inspected = context.yes ? await inspectWebTarget(target, { yes: true }) : preview;
   const confirmCommand = !context.yes
-    ? formatConfirmCommand([
+    ? formatConfirmation(context.parsed, [
         'zw',
         'web',
         'inspect',
@@ -67,7 +67,7 @@ export const handleWebFetch: DomainActionHandler = async (args, context) => {
 
   const fetched = context.yes ? await fetchWebTarget(target, { yes: true }) : preview;
   const confirmCommand = !context.yes
-    ? formatConfirmCommand([
+    ? formatConfirmation(context.parsed, [
         'zw',
         'web',
         'fetch',

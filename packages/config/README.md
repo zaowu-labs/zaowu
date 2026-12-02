@@ -9,6 +9,16 @@ From Node.js, `findConfigFile()` searches the current directory and its parents.
 For a project configuration report, run `zw config validate` with the
 [ZaoWu CLI](https://www.npmjs.com/package/@zaowu-labs/cli).
 
+A project can declare a single field and inherit the remaining preferences from
+global configuration. Single-key edits preserve omitted fields. The canonical
+migration preview shows the effective values that will become explicit. A
+null provider keeps the existing global-provider fallback. Set it to `echo`
+to select the local provider explicitly.
+
+`zw config validate --strict --json` lists misspelled keys and invalid declared
+values with their source file. A warning report stays on stdout with exit 1.
+Reads of a malformed managed setting identify the field to correct.
+
 Safety:
 
 - Config writes preview by default.

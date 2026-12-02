@@ -15,6 +15,7 @@
     "missingByColumn"
   ],
   "properties": {
+    "cellMode": { "enum": ["stored", "display"] },
     "schemaVersion": {
       "const": 1
     },

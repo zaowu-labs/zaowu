@@ -24,6 +24,17 @@ machine-facing contract and should change more carefully.
 }
 ```
 
+Read-only CI checks can opt into `--strict` on `doctor`, `config validate`,
+`plugin validate`, `auto validate`, and `auto plan`. A completed strict report
+adds `strictPassed` on stdout. False yields exit code 1. A command error that
+prevents a report still uses the standard stderr envelope. Workflow planning
+can succeed with blocked steps, in which case `status` is `ok` and
+`strictPassed` is false.
+
+XLSX table results from inspect, analyze, schema, sample and clean include
+`sheetName` and `cellMode` (`stored` by default, `display` with
+`--display-values`). CSV, TSV and JSON omit these workbook fields.
+
 ## Current Versioned Results
 
 ### Expected Error JSON
@@ -71,6 +82,12 @@ returns the CLI version without changing the human `zw --version` output.
 `zw help <domain> [action]` returns the same envelope, domain/action metadata,
 and help text as the corresponding `--help` query. `-h` and `-V` are aliases;
 literal text following `--` is not interpreted as an alias.
+
+`zw help --search <keyword> --json` returns `query` and an ordered `matches` array. A search scoped with `zw help <domain> --search <keyword>` also includes `domain`. An empty match array is a successful search. Each match supplies `command`, `summary`, `summaryZh`, `example`, `helpCommand` and `options`. Action help exposes the same example and supported options.
+
+For command execution, `defaults.output: json` selects the existing JSON result and error envelopes. Explicit `--human`, `--json` and supported `--raw` modes are mutually exclusive. A quiz with an explicit format uses its export format unless `--json` requests the envelope or `--human` requests the readable report. Help and version use JSON only on an explicit `--json` request.
+
+`zw data sample --json` includes `columns` in source order, including for a header-only table. Read `rows` by those names to preserve order when headers look like integers.
 
 ### `zw init --json`
 
@@ -195,6 +212,7 @@ Stable fields:
 - `operationPlan` when routed through the CLI
 
 `zw config migrate` previews rewrites when a legacy config needs canonicalizing.
+The preview contains effective values, including inherited preferences. Single-key edits preserve other absent fields. Strict validation reports invalid declared values and unknown keys with the source path.
 If the config is already canonical, it returns `status: "ok"` and no write is
 planned. When a rewrite is planned, the CLI operation plan binds the canonical
 content through `content-sha256`/`content-length` subjects.
@@ -422,7 +440,9 @@ In the foundation version, `message` steps and structured `writeFile` steps can
 execute after confirmation. File writes are create-only and confined to the
 real workflow directory. Before creating the first file, a confirmed run checks
 each planned destination for an existing entry, invalid parent, or duplicate.
-Shell steps remain blocked even when workflow permissions request `prompt`.
+File-backed plans already check occupied targets and missing parents during preview.
+`plannedSteps` exposes ordered resolved messages, destinations and content
+digests in a run report. Shell steps remain blocked even when workflow permissions request `prompt`.
 `receipts` is a structured per-step ledger for executed, skipped, and blocked
 work. It preserves target paths and content fingerprints for `writeFile` steps
 without requiring callers to parse human-readable strings.
@@ -441,6 +461,14 @@ operation plan binds converted content with `content-sha256` and
 `content-length` subjects so stale confirmations are rejected when the input
 changes.
 
+Markdown `extract.links` includes referenced and inline destinations, images and
+angle-bracket autolinks in source order. Code examples and metadata are excluded.
+HTML headings come from heading elements and `codeBlockCount` counts preformatted blocks.
+
+HTML `extract.links` contains supported body anchor destinations in source order,
+including relative paths and fragments. Markdown export encodes destination
+characters that would otherwise terminate a link. Plain text uses the label.
+
 ### Data Commands
 
 Current result schema: `schemaVersion: 1`.
@@ -454,7 +482,12 @@ content with `content-sha256` and `content-length` subjects. CSV and TSV output
 extensions select the delimiter, including when converting between them.
 The preview reports the physical output path used for confirmation.
 Schema column types include `date`, `percent`, and `currency` in addition to the
-existing primitive, empty, and mixed classifications.
+existing primitive, empty, and mixed classifications. JSON numeric tokens in
+samples and schema examples preserve their source spelling, including nested
+values. Both schema and analysis recognize comma-grouped thousands. The
+optional `precisionExcludedByColumn` maps column names to counts rejected for
+precision or range. These contribute to `nonNumericCount` when the column has
+usable values, and are also reported when all its values were excluded.
 
 ### Plugin Commands
 
@@ -483,7 +516,11 @@ Schema files: `schemas/zaowu.command.teach-*.schema.json`.
 
 Plan and quiz return deterministic local results. For Markdown sources, they
 derive headings and prose from the same scan used by document commands,
-skipping frontmatter and fenced code blocks.
+skipping frontmatter and fenced code blocks. Both include `source.kind` (`topic`
+or `file`), with an absolute `source.path` for a file. A quiz includes
+`requestedCount`, actual `questionCount`, and `shortfallReason` if the material
+provides fewer distinct questions. JSON mode keeps this notice in the result.
+Canvas CSV stdout contains only the CSV, with shortfall guidance on stderr.
 
 ### Web Commands
 

@@ -1,3 +1,4 @@
+import { createResult } from '../output.js';
 import {
   convertDocument,
   extractDocument,
@@ -9,10 +10,12 @@ import {
   assertOperationPlanFingerprint,
   createContentOperationSubjects,
   createOperationPlan,
-  formatConfirmCommand,
-  formatObject,
+  formatConfirmation,
+  formatLabeledList,
   formatOperationPlan,
   getValue,
+  hasFlag,
+  rawResult,
   requireTarget,
   resolveExportTarget,
   resolveFileTarget,
@@ -43,19 +46,22 @@ export const handleDocSummary: DomainActionHandler = async (args, context) => {
 export const handleDocExtract: DomainActionHandler = async (args, context) => {
   const target = resolveFileTarget(context, requireTarget(args, 'zw doc extract'));
   const extracted = await extractDocument(target);
-  const human = [
-    'ZaoWu Doc Extract',
-    '',
-    `File: ${extracted.filePath}`,
-    `Headings: ${extracted.headings.length}`,
-    `Links: ${extracted.links.length}`,
-    `Code blocks: ${extracted.codeBlockCount}`,
-    '',
-    formatObject({
-      headings: extracted.headings,
-      links: extracted.links,
-    }),
-  ].join('\n');
+  const human = () =>
+    [
+      'ZaoWu Doc Extract',
+      '',
+      'File: ' + extracted.filePath,
+      'Code blocks: ' + extracted.codeBlockCount,
+      '',
+      formatLabeledList('Headings (' + extracted.headings.length + ')', extracted.headings),
+      '',
+      formatLabeledList('Links (' + extracted.links.length + ')', extracted.links),
+      '',
+      formatLabeledList(
+        'Frontmatter',
+        Object.entries(extracted.frontmatter).map(([key, value]) => key + ': ' + value)
+      ),
+    ].join('\n');
 
   return result(context, extracted, human);
 };
@@ -70,7 +76,8 @@ export const handleDocOutline: DomainActionHandler = async (args, context) => {
     '',
     ...(outline.outline.length > 0
       ? outline.outline.map(
-          (item) => `${'  '.repeat(item.level - 1)}- L${item.level} ${item.title}`
+          (item) =>
+            `${'  '.repeat(item.level - 1)}- L${item.level} ${item.title} (line ${item.line})`
         )
       : ['No headings found.']),
   ].join('\n');
@@ -100,6 +107,9 @@ export const handleDocSearch: DomainActionHandler = async (args, context) => {
     `Keyword: ${searched.keyword}`,
     `Matches: ${searched.matches.length}`,
     '',
+    ...(searched.matches.length
+      ? []
+      : ['No matching lines. Try a shorter keyword or use zw doc outline to browse headings.']),
     ...searched.matches.map((match) => `${match.line}: ${match.text}`),
   ].join('\n');
 
@@ -109,6 +119,7 @@ export const handleDocSearch: DomainActionHandler = async (args, context) => {
 export const handleDocConvert: DomainActionHandler = async (args, context) => {
   const target = resolveFileTarget(context, requireTarget(args, 'zw doc convert'));
   const outputPath = await resolveExportTarget(context, 'doc');
+  const raw = hasFlag(context.parsed, '--raw');
   const format = getValue(context.parsed, '--format');
   // One options object for both the preview and the confirmed call: the
   // fingerprint the user confirms is computed from the preview, so the two
@@ -147,10 +158,11 @@ export const handleDocConvert: DomainActionHandler = async (args, context) => {
       : preview;
   const confirmCommand =
     preview.outputPath && !context.yes
-      ? formatConfirmCommand([
+      ? formatConfirmation(context.parsed, [
           'zw',
           'doc',
           'convert',
+          ...(raw ? ['--raw'] : []),
           ...(format ? ['--format', format] : []),
           '--output',
           preview.outputPath,
@@ -161,6 +173,7 @@ export const handleDocConvert: DomainActionHandler = async (args, context) => {
           target,
         ])
       : undefined;
+  if (raw && !confirmCommand) return rawResult(converted.content);
   const human = [
     'ZaoWu Doc Convert',
     '',
@@ -174,8 +187,9 @@ export const handleDocConvert: DomainActionHandler = async (args, context) => {
       ? ['', 'To write exactly this converted output, run:', `  ${confirmCommand}`]
       : []),
     '',
-    converted.wroteFile ? 'Conversion complete.' : converted.content,
+    raw ? '' : converted.wroteFile ? 'Conversion complete.' : converted.content,
   ].join('\n');
 
+  if (raw) return createResult(0, '', human);
   return result(context, withOperationPlan(converted, operationPlan), human);
 };

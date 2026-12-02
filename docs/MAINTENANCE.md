@@ -39,6 +39,10 @@ and [composed jobs](experience/ZW_COMPOSED_JOBS.md).
 
 ## Next maintenance priorities
 
+The [December CLI workflow review](reviews/2026-12-02-cli-workflows.md) records
+the local pipeline, spreadsheet, Git and workflow improvements in the working
+tree, including the measured table-profiling result.
+
 The [1.2.0 product assessment](reviews/2026-10-25-product-assessment.md) prioritizes
 completed user tasks. [Saved answers](experience/ZW_SAVED_ANSWERS.md) close the
 reviewed-file → model → reusable-file workflow. This release also rejects corrupt
