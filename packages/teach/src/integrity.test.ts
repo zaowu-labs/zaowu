@@ -81,3 +81,45 @@ describe('teaching file input integrity', () => {
     }
   });
 });
+
+it('keeps dotted names and slash topics literal and rejects explicit missing paths and directories', async () => {
+  const cwd = await mkdtemp(path.join(os.tmpdir(), 'zw-teach-paths-'));
+  try {
+    for (const topic of ['Node.js', 'CI/CD', 'Working with lesson.md']) {
+      expect(await createTeachingPlan(topic, { cwd })).toMatchObject({
+        topic,
+        source: { kind: 'topic' },
+      });
+    }
+    for (const target of [
+      '.',
+      cwd,
+      './missing material',
+      '../missing-material',
+      'course.md',
+      'docs/missing.txt',
+    ]) {
+      for (const run of [createTeachingQuiz, createTeachingPlan]) {
+        await expect(run(target, { cwd })).rejects.toMatchObject({
+          code: 'TEACH_INPUT_READ_FAILED',
+        });
+      }
+    }
+    await writeFile(
+      path.join(cwd, 'lesson.md'),
+      '# Orders\nCount boxes. Count boxes. Check labels.'
+    );
+    const quiz = await createTeachingQuiz('lesson.md', { cwd, count: 3 });
+    expect(quiz).toMatchObject({
+      source: { kind: 'file', path: path.join(cwd, 'lesson.md') },
+      requestedCount: 3,
+      questionCount: 2,
+      shortfallReason: expect.any(String),
+    });
+    expect(await createTeachingQuiz('lesson.md', { cwd, count: 2 })).not.toHaveProperty(
+      'shortfallReason'
+    );
+  } finally {
+    await rm(cwd, { recursive: true, force: true });
+  }
+});

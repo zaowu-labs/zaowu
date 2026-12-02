@@ -122,6 +122,12 @@ It should not:
 - mutate files outside clearly confirmed commands
 - hold domain-specific business rules
 
+### From arguments to a result
+
+The CLI parses an invocation once. `command-routing.ts` resolves help, checks the inputs and selects a handler. `command-catalog.ts` records target limits, accepted options, search terms and an example for each runnable action. Action availability and sensitivity come from the owning domain. Task search reads that metadata directly and never needs to execute a handler.
+
+`presentation.ts` chooses the output mode before a handler streams or returns its result. It reads preferences on demand and shares the snapshot with AI provider selection. Help, version and explicit output modes can be rendered without reading a project file. Domain commands that depend on configuration still perform their required checks. The same output choice governs completed results and errors. The process entry point handles stdout, stderr and terminal-safe streaming.
+
 ## Feature Package Responsibilities
 
 Feature packages own domain behavior.
@@ -217,7 +223,7 @@ Before adding a command:
 5. Wire the command through `packages/cli`.
 6. Add tests for happy path, invalid input, important errors, JSON output, and
    dry-run behavior when relevant.
-7. Register or update the command contract in `packages/cli/src/command-contracts.ts`.
+7. Add its CLI metadata to `packages/cli/src/command-catalog.ts` and author its action help. Available domain actions automatically enter the contract registry. Supply the matching result schema.
 8. Add or update stable error codes in `packages/core/src/error-codes.ts`.
 9. Update README or related docs.
 10. Run the full validation suite.

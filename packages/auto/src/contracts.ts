@@ -62,6 +62,7 @@ export interface AutomationRunResult {
   executed: string[];
   skipped: string[];
   receipts: AutomationExecutionReceipt[];
+  plannedSteps?: AutomationPlanStep[];
 }
 
 export interface AutomationExecutionReceipt {
@@ -81,6 +82,7 @@ export interface AutomationPlanStep {
   action: 'message' | 'shell' | 'writeFile' | 'unsupported';
   preview: string;
   targetPath?: string;
+  resolvedTargetPath?: string;
   contentLength?: number;
   contentSha256?: string;
   blocked: boolean;

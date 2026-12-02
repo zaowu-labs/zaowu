@@ -20,6 +20,9 @@
       "items": {
         "type": "string"
       }
+    },
+    "source": {
+      "$ref": "https://schemas.zaowu.dev/zaowu.command.shared.schema.json#/$defs/teachingSource"
     }
   }
 }

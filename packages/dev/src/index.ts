@@ -43,13 +43,18 @@ const isPackageManifestPath = (filePath: string): boolean => {
   return file === 'package.json' || file.endsWith('/package.json');
 };
 
-/**
- * A dependency-relevant path: any package.json plus the root lockfile. The
- * exact-name checks are deliberate — a file merely *ending* in `package.json`
- * (for example `my-package.json`) is not a dependency manifest.
- */
+const isNodeLockfile = (filePath: string): boolean =>
+  [
+    'pnpm-lock.yaml',
+    'package-lock.json',
+    'npm-shrinkwrap.json',
+    'yarn.lock',
+    'bun.lock',
+    'bun.lockb',
+  ].includes(path.posix.basename(normalizePath(filePath)));
+
 const isDependencyPath = (filePath: string): boolean =>
-  isPackageManifestPath(filePath) || normalizePath(filePath) === 'pnpm-lock.yaml';
+  isPackageManifestPath(filePath) || isNodeLockfile(filePath);
 
 const getFileCategory = (filePath: string): DevChangeCategory => {
   const file = normalizePath(filePath);
@@ -329,42 +334,22 @@ const createCommitSuggestion = (summary: GitChangeSummary): DevCommitSuggestion 
   };
 };
 
-const getRecommendedChecks = (summary: GitChangeSummary): string[] => {
+const getRecommendedChecks = (
+  summary: GitChangeSummary,
+  source: DevReviewResult['source']
+): string[] => {
   const checks: string[] = [];
-  const addCheck = (check: string): void => {
-    if (!checks.includes(check)) {
-      checks.push(check);
-    }
-  };
-
-  if (summary.categories.dependency > 0) {
-    addCheck('corepack pnpm install --frozen-lockfile');
-  }
-
-  if (
-    summary.categories.source > 0 ||
-    summary.categories.test > 0 ||
-    summary.categories.dependency > 0 ||
-    summary.categories.workflow > 0 ||
-    summary.categories.config > 0
-  ) {
-    addCheck('corepack pnpm build');
-    addCheck('corepack pnpm test');
-  }
-
-  if (
-    summary.categories.docs > 0 ||
-    summary.categories.workflow > 0 ||
-    summary.categories.config > 0
-  ) {
-    addCheck('corepack pnpm lint');
-    addCheck('corepack pnpm format:check');
-  }
-
-  if (checks.length === 0) {
-    addCheck('corepack pnpm test');
-  }
-
+  if (summary.untrackedFiles.length)
+    checks.push(
+      'Inspect the untracked files, then stage the intended paths and run zw dev review --staged.'
+    );
+  if (summary.files.length === summary.untrackedFiles.length) return checks;
+  checks.push(source === 'staged' ? 'git diff --cached --check' : 'git diff --check');
+  const { source: code, test, dependency, workflow, config, docs } = summary.categories;
+  if (dependency) checks.push("Verify dependency resolution with the project's package manager.");
+  if (code || test || dependency || workflow || config)
+    checks.push("Run the project's checks for the changed code.");
+  if (docs) checks.push('Check the changed documentation links and examples.');
   return checks;
 };
 
@@ -577,7 +562,7 @@ const addDependencyConsistencyFindings = (
   files: readonly string[]
 ): void => {
   const hasPackageManifest = files.some(isPackageManifestPath);
-  const hasLockfile = files.includes('pnpm-lock.yaml');
+  const hasLockfile = files.some(isNodeLockfile);
 
   if (hasPackageManifest && !hasLockfile) {
     findings.push({
@@ -586,7 +571,7 @@ const addDependencyConsistencyFindings = (
       category: 'dependency',
       title: 'Package manifest without lockfile',
       detail:
-        'A package manifest changed without pnpm-lock.yaml; confirm dependency resolution did not change or run a frozen install.',
+        'A package manifest changed without a corresponding lockfile change. Check whether its dependency declarations changed.',
     });
   }
 
@@ -597,7 +582,7 @@ const addDependencyConsistencyFindings = (
       category: 'dependency',
       title: 'Lockfile without package manifest',
       detail:
-        'pnpm-lock.yaml changed without a package manifest; confirm the lockfile change is intentional.',
+        'A lockfile changed without a package manifest. Check the resolved dependency changes.',
     });
   }
 };
@@ -774,7 +759,7 @@ export const previewDevCommit = (
       includeSummary: false,
       includeUntracked: false,
     }),
-    recommendedChecks: getRecommendedChecks(summary),
+    recommendedChecks: getRecommendedChecks(summary, 'staged'),
   };
 };
 
@@ -897,7 +882,7 @@ export const reviewDevChanges = (
     summary,
     diffHunks: toPublicDiffHunks(diffHunks),
     findings,
-    recommendedChecks: getRecommendedChecks(summary),
+    recommendedChecks: getRecommendedChecks(summary, source),
   };
 };
 

@@ -22,6 +22,23 @@ const runner: DevCommandRunner = (command, args, options) =>
   });
 
 describe('real Git review and commit previews', () => {
+  it('recommends checks for a staged Python project with no Node toolchain', async () => {
+    const cwd = await mkdtemp(path.join(os.tmpdir(), 'zaowu-review-python-'));
+    try {
+      runner('git', ['init'], { cwd });
+      await writeFile(path.join(cwd, 'report.py'), 'print("ready")\n');
+      runner('git', ['add', 'report.py'], { cwd });
+      for (const { recommendedChecks } of [
+        reviewDevChanges(runner, { cwd }),
+        previewDevCommit(runner, { cwd }),
+      ]) {
+        expect(recommendedChecks).toContain('git diff --cached --check');
+        expect(recommendedChecks.join(' ')).not.toMatch(/pnpm|npm/);
+      }
+    } finally {
+      await rm(cwd, { recursive: true, force: true });
+    }
+  });
   it('reports repository-wide paths from a subdirectory despite user display preferences', async () => {
     const cwd = await mkdtemp(path.join(os.tmpdir(), 'zaowu-review-scope-'));
     const nested = path.join(cwd, 'nested');

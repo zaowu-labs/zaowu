@@ -1,7 +1,10 @@
+import { diagnosticResult } from '../output.js';
 import { planWorkflowFile, runWorkflowPlan, validateWorkflowFile } from '@zaowu-labs/auto';
 import {
   assertOperationPlanFingerprint,
   createOperationPlan,
+  hashOperationContent,
+  formatConfirmation,
   formatLabeledList,
   formatOperationPlan,
   formatPolicy,
@@ -33,7 +36,7 @@ export const handleAutoValidate: DomainActionHandler = async (args, context) => 
     formatLabeledList('Warnings', validation.warnings),
   ].join('\n');
 
-  return result(context, validation, human);
+  return diagnosticResult(context, validation, human, validation.warnings.length === 0);
 };
 
 export const handleAutoRun: DomainActionHandler = async (args, context) => {
@@ -62,7 +65,11 @@ export const handleAutoRun: DomainActionHandler = async (args, context) => {
   const operationPlan = createOperationPlan({
     risk: writeTargets.length > 0 ? 'high' : 'medium',
     confirmationRequired: !context.yes,
-    subjects: [`workflow:${plan.filePath}`, ...writeSubjects],
+    subjects: [
+      `workflow:${plan.filePath}`,
+      `steps-sha256:${hashOperationContent(JSON.stringify(plan.steps))}`,
+      ...writeSubjects,
+    ],
     reads: [plan.filePath],
     writes: writeTargets,
     notes: [
@@ -86,6 +93,7 @@ export const handleAutoRun: DomainActionHandler = async (args, context) => {
     `Status: ${run.status}`,
     `Workflow: ${run.workflow.name}`,
     `Version: ${run.workflow.version}`,
+    ...(!context.yes ? ['', 'Planned steps:', ...plan.steps.map(formatAutoPlanStep)] : []),
     '',
     'Sandbox:',
     formatSandbox(run.sandbox),
@@ -109,6 +117,23 @@ export const handleAutoRun: DomainActionHandler = async (args, context) => {
           return `- ${receipt.index}. ${receipt.name} [${receipt.action}] ${receipt.status}: ${receipt.detail}${target}${hash}${length}`;
         })
       : ['- none']),
+    ...(!context.yes && readySteps.length
+      ? [
+          '',
+          'To run the ready steps, use:',
+          '  ' +
+            formatConfirmation(context.parsed, [
+              'zw',
+              'auto',
+              'run',
+              '--yes',
+              '--plan-fingerprint',
+              operationPlan.fingerprint,
+              '--',
+              plan.filePath,
+            ]),
+        ]
+      : []),
   ].join('\n');
 
   return result(context, withOperationPlan(run, operationPlan), human);
@@ -121,6 +146,9 @@ const formatAutoPlanStep = (
   const confirmation = step.operationPlan.confirmationRequired ? 'yes' : 'no';
   const details = [
     step.targetPath ? `target: ${step.targetPath}` : undefined,
+    step.resolvedTargetPath && step.resolvedTargetPath !== step.targetPath
+      ? `resolved target: ${step.resolvedTargetPath}`
+      : undefined,
     step.contentSha256 ? `sha256: ${step.contentSha256}` : undefined,
     step.contentLength !== undefined ? `length: ${step.contentLength}` : undefined,
     step.reason ? `reason: ${step.reason}` : undefined,
@@ -151,5 +179,10 @@ export const handleAutoPlan: DomainActionHandler = async (args, context) => {
     formatLabeledList('Warnings', plan.warnings),
   ].join('\n');
 
-  return result(context, plan, human);
+  return diagnosticResult(
+    context,
+    plan,
+    human,
+    !plan.warnings.length && !plan.steps.some((step) => step.blocked)
+  );
 };

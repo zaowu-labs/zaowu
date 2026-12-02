@@ -182,3 +182,40 @@ describe('bounded rich document extraction', () => {
     });
   });
 });
+
+it('keeps body anchor destinations, labels and text distinct across HTML output formats', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'zw-html-sources-'));
+  roots.push(root);
+  const file = path.join(root, 'source.htm');
+  await writeFile(
+    file,
+    [
+      '<head><title>A</title><body><template><template></template><a href="/template">hidden</a></template>',
+      '<h1>Sources</h1><p><a title=\'href="/wrong"\' href=/source>A <em>and</em> B</a>, <a href="#sec">[next]</a>.</p>',
+      '<p><a href="mailto:team@example.org">Email</a> <a name=top>top</a></p>',
+      '<p><a href="javascript&#58;alert(1)">label</a> <a href="https://user:pass@example.org/">account</a></p>',
+      '<textarea>&lt;a href="/typed"&gt;</textarea>',
+    ].join('')
+  );
+  expect(await extractDocument(file)).toMatchObject({
+    headings: ['Sources'],
+    links: ['/source', '#sec', 'mailto:team@example.org'],
+  });
+  const markdown = (await convertDocument(file)).content;
+  expect(markdown).toContain('[A and B](/source), [\\[next\\]](#sec).');
+  expect(markdown).not.toContain('user:pass');
+  const text = (await convertDocument(file, { format: 'text' })).content;
+  expect(text).toContain('A and B, [next].');
+  expect(text).toContain('label account');
+  expect(text).toContain('<a href="/typed">');
+});
+
+it('counts words in unspaced Chinese summaries and ignores Markdown punctuation', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'zw-summary-words-'));
+  roots.push(root);
+  const file = path.join(root, 'weekly.md');
+  await writeFile(file, '# 周报\n\n本周完成了表格导入功能，修复了两个数据错误。\n---\n');
+  expect((await summarizeDocument(file)).wordCount).toBeGreaterThan(8);
+  await writeFile(file, '学习'.repeat(5000) + '\n---\n- ');
+  expect((await summarizeDocument(file)).wordCount).toBe(5000);
+});

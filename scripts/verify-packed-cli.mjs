@@ -56,6 +56,64 @@ const assert = (condition, message) => {
   }
 };
 
+const verifyInstalledWorkflows = (zw) => {
+  const matches = JSON.parse(zw(['help', '--search', '表格抽样', '--json'])).matches;
+  assert(
+    matches[0]?.helpCommand === 'zw help data sample',
+    'Installed help must find a task in Chinese.'
+  );
+  writeFileSync(
+    path.join(appDir, 'orders.json'),
+    '[{"id":9007199254740993,"quantity":"1,000"},{"id":9007199254740992,"quantity":"2,000"}]'
+  );
+  const sample = JSON.parse(zw(['data', 'sample', 'orders.json', '--json']));
+  const analysis = JSON.parse(zw(['data', 'analyze', 'orders.json', '--json']));
+  assert(
+    sample.rows[0].id === '9007199254740993',
+    'Installed data sample must retain the exact order ID.'
+  );
+  assert(
+    analysis.precisionExcludedByColumn.id === 1 &&
+      analysis.numericColumns.find((c) => c.column === 'quantity')?.average === 1500,
+    'Installed analysis must report precision exclusions and aggregate grouped quantities.'
+  );
+
+  writeFileSync(path.join(appDir, 'source.html'), '<p>See <a href="./orders">orders</a>.</p>');
+  assert(
+    JSON.parse(zw(['doc', 'extract', 'source.html', '--json'])).links[0] === './orders',
+    'Installed extraction must preserve the relative anchor.'
+  );
+  assert(
+    zw(['doc', 'convert', 'source.html', '--raw']) === 'See [orders](./orders).',
+    'Installed conversion must preserve the linked label.'
+  );
+
+  writeFileSync(path.join(appDir, 'weekly.txt'), '本周完成了表格导入功能，修复了两个数据错误。');
+  assert(
+    JSON.parse(zw(['doc', 'summary', 'weekly.txt', '--json'])).wordCount > 8,
+    'Installed summaries must segment unspaced Chinese prose.'
+  );
+
+  writeFileSync(path.join(appDir, 'zw.yml'), 'defaults:\n  output: json\n', { flag: 'wx' });
+  assert(
+    JSON.parse(zw(['data', 'sample', 'orders.json'])).columns[0] === 'id',
+    'Installed samples must honor project JSON preferences.'
+  );
+  assert(
+    zw(['data', 'sample', 'orders.json', '--human']).includes(' | '),
+    'The human override must show a readable table.'
+  );
+
+  const quiz = JSON.parse(zw(['teach', 'quiz', 'Git staging', '--count', '5', '--json']));
+  assert(
+    quiz.source.kind === 'topic' &&
+      quiz.requestedCount === 5 &&
+      quiz.questionCount === 1 &&
+      quiz.shortfallReason,
+    'Installed quiz must explain the shortfall.'
+  );
+};
+
 const verifyNpmGlobalInstall = (tarballs) => {
   const prefix = path.join(scratch, 'npm-prefix');
   const npmrc = path.join(scratch, 'npmrc');
@@ -101,6 +159,7 @@ const verifyNpmGlobalInstall = (tarballs) => {
     JSON.parse(zw(['--version', '--json'])).version === expectedVersion,
     'npm zw version must match the candidate.'
   );
+  verifyInstalledWorkflows(zw);
   const doctor = JSON.parse(zw(['doctor', '--json']));
   if (process.platform === 'darwin') {
     assert(
@@ -207,6 +266,9 @@ try {
       'Packed CLI doctor should return a known status.'
     );
 
+    verifyInstalledWorkflows((args) =>
+      run(['pnpm', 'exec', 'zw', ...args], { cwd: appDir, capture: true })
+    );
     console.log('ZaoWu packed CLI install: ok');
   }
 } finally {

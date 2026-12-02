@@ -8,6 +8,7 @@ import {
   ZaoWuError,
 } from '@zaowu-labs/core';
 import { getValue, hasFlag, type ParsedArgs } from './args.js';
+import { formatConfirmation } from './command-line.js';
 import { formatOperationPlan } from './handler-utils.js';
 import { createResult } from './output.js';
 import type { CliExecutionOptions, CliResult } from './types.js';
@@ -37,6 +38,7 @@ const assertNoLocalConfig = async (cwd: string): Promise<void> => {
 };
 
 const formatInitPreview = (
+  parsed: ParsedArgs,
   configPath: string,
   content: string,
   operationPlan: ReturnType<typeof createOperationPlan>
@@ -57,7 +59,7 @@ ${content
   .join('\n')}
 
 To create exactly this file, run:
-  zw init --yes --plan-fingerprint ${operationPlan.fingerprint}`;
+  ${formatConfirmation(parsed, ['zw', 'init', '--yes', '--plan-fingerprint', operationPlan.fingerprint])}`;
 
 export const handleInit = async (
   parsed: ParsedArgs,
@@ -91,7 +93,7 @@ export const handleInit = async (
 
     return createResult(
       0,
-      json ? JSON.stringify(payload) : formatInitPreview(configPath, content, operationPlan)
+      json ? JSON.stringify(payload) : formatInitPreview(parsed, configPath, content, operationPlan)
     );
   }
 

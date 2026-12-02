@@ -27,6 +27,17 @@ const file = async (name: string, content: string | Buffer): Promise<string> => 
 };
 
 describe('real bounded data inputs', () => {
+  it('keeps first-seen examples while profiling later mixed and missing cells', async () => {
+    const input = await file('late.csv', 'id,x\n1,1\n2,2\n3,3\n4,1\n5,text\n6,\n');
+    const schema = await inferDataSchema(input);
+    expect(schema.columns[1]).toEqual({
+      column: 'x',
+      index: 1,
+      type: 'mixed',
+      nullable: true,
+      examples: ['1', '2', '3'],
+    });
+  });
   it('reports missing and rejected numeric cells from a multi-sheet XLSX', async () => {
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(
@@ -173,4 +184,37 @@ describe('real bounded data inputs', () => {
     const target = await file('mean.csv', 'value\n' + values.join('\n'));
     expect((await analyzeData(target)).numericColumns[0].average).toBe(expected);
   });
+});
+
+it('lets readers sample, classify and export formatted spreadsheet cells', async () => {
+  const workbook = XLSX.utils.book_new();
+  const sheet = XLSX.utils.aoa_to_sheet([
+    ['order', 'day', 'rate'],
+    [7, 46023, 0.125],
+  ]);
+  sheet.A2.z = '00000';
+  sheet.B2.z = 'yyyy-mm-dd';
+  sheet.C2.z = '0.0%';
+  XLSX.utils.book_append_sheet(workbook, sheet, 'Orders');
+  const input = await file(
+    'orders.xlsx',
+    XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' })
+  );
+  const options = { displayValues: true };
+  expect(await sampleData(input)).toMatchObject({ cellMode: 'stored', rows: [{ order: '7' }] });
+  expect((await sampleData(input, options)).cellMode).toBe('display');
+  expect((await sampleData(input, options)).rows[0]).toEqual({
+    order: '00007',
+    day: '2026-01-01',
+    rate: '12.5%',
+  });
+  expect((await inferDataSchema(input, options)).columns.map((c) => c.type)).toEqual([
+    'string',
+    'date',
+    'percent',
+  ]);
+  expect((await cleanData(input, options)).content).toContain('00007,2026-01-01,12.5%');
+  expect((await analyzeData(input, options)).numericColumns).toEqual([]);
+  const csv = await file('orders.csv', 'order\n7\n');
+  await expect(inspectData(csv, options)).rejects.toMatchObject({ code: 'OPTION_VALUE_INVALID' });
 });

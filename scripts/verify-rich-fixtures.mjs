@@ -123,6 +123,7 @@ const writeXlsxFixture = (filePath) => {
     ]),
     'Details'
   );
+  workbook.Sheets.Details.B2.z = '000000';
   XLSX.writeFile(workbook, filePath);
 };
 
@@ -148,11 +149,17 @@ try {
   );
 
   const outline = runJson(['doc', 'outline', docxPath]);
-  assert(outline.outline?.[0]?.title === 'Fixture Report', 'DOCX headings must survive compiled CLI extraction.');
+  assert(
+    outline.outline?.[0]?.title === 'Fixture Report',
+    'DOCX headings must survive compiled CLI extraction.'
+  );
   assert(docxSummary.method === 'extractive', 'Document summaries must disclose the local method.');
   const analysis = runJson(['data', 'analyze', xlsxPath, '--sheet', 'Details']);
   const amount = analysis.numericColumns?.find((column) => column.column === 'amount');
-  assert(amount?.count === 2 && amount?.missingCount === 1 && amount?.average === 1075, 'XLSX numeric analysis must explain missing cells.');
+  assert(
+    amount?.count === 2 && amount?.missingCount === 1 && amount?.average === 1075,
+    'XLSX numeric analysis must explain missing cells.'
+  );
 
   const xlsxSchema = runJson(['data', 'schema', xlsxPath, '--sheet', 'Details']);
   assert(
@@ -162,6 +169,34 @@ try {
 
   const xlsxSample = runJson(['data', 'sample', xlsxPath, '--sheet', 'Details', '--rows', '1']);
   assert(xlsxSample.rows?.[0]?.region === 'north', 'XLSX fixture should sample rows.');
+  const displayed = runJson(['data', 'sample', xlsxPath, '--display-values', '--rows', '1']);
+  assert(
+    displayed.cellMode === 'display' && displayed.rows[0].amount === '001200',
+    'The compiled CLI must preserve a formatted XLSX value when requested.'
+  );
+  const exportPath = path.join(scratch, 'formatted.csv');
+  const cleanArgs = ['data', 'clean', xlsxPath, '--display-values', '--output', exportPath];
+  const preview = runJson(cleanArgs);
+  const confirmed = runJson([
+    ...cleanArgs,
+    '--yes',
+    '--plan-fingerprint',
+    preview.operationPlan.fingerprint,
+  ]);
+  assert(
+    confirmed.wroteFile && confirmed.content.includes('north,001200'),
+    'Confirmation must use the worksheet representation from the export preview.'
+  );
+  const docText = runJson(['doc', 'convert', docxPath, '--format', 'text']).content;
+  const rawDoc = execFileSync(
+    'node',
+    [cliEntry, 'doc', 'convert', docxPath, '--format', 'text', '--raw'],
+    { cwd: scratch, encoding: 'utf8' }
+  );
+  assert(
+    rawDoc === docText && rawDoc.includes('ZaoWu DOCX Fixture'),
+    'Raw DOCX output must equal the converted text.'
+  );
 
   console.log('ZaoWu rich fixtures: ok');
 } finally {

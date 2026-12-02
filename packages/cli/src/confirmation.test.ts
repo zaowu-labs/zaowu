@@ -4,7 +4,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { formatConfirmCommand } from './handler-utils';
-import { COMMAND_TARGET_LIMITS } from './input-validation';
+import { COMMAND_CATALOG } from './command-catalog';
+import { DOMAIN_DEFINITIONS } from './domains';
 import { COMMAND_OPTIONS } from './option-registry';
 import { getValue, hasFlag, parseArgs } from './args';
 import { executeCli } from './run';
@@ -30,7 +31,17 @@ describe('copyable confirmation commands', () => {
     ]);
   });
   it('declares an argument contract for every runnable option surface', () => {
-    expect(Object.keys(COMMAND_TARGET_LIMITS).sort()).toEqual(Object.keys(COMMAND_OPTIONS).sort());
+    const runnable = [
+      'init',
+      'doctor',
+      ...DOMAIN_DEFINITIONS.flatMap((domain) =>
+        domain.commands
+          .filter((action) => action.status === 'available')
+          .map((action) => domain.name + ':' + action.name)
+      ),
+    ];
+    expect(Object.keys(COMMAND_CATALOG).sort()).toEqual(runnable.sort());
+    expect(Object.keys(COMMAND_OPTIONS).sort()).toEqual([...runnable, 'help'].sort());
   });
 
   it.skipIf(process.platform === 'win32')('round-trips literal text through a POSIX shell', () => {

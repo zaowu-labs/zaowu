@@ -1,47 +1,16 @@
 import path from 'node:path';
-import { findDomainCommand, isZaoWuError, ZaoWuError } from '@zaowu-labs/core';
-import { getValue, hasFlag, parseArgs } from './args.js';
-import { getDomainActionHandler } from './domain-handlers.js';
-import { DOMAIN_DEFINITIONS, findDomain } from './domains.js';
-import { assertBooleanFlags, assertTargetCount } from './input-validation.js';
-import {
-  assertNoMissingOptionValues,
-  assertSupportedOptions,
-  assertValidOptionValues,
-} from './option-validation.js';
-import { createResult } from './output.js';
+import { isZaoWuError, ZaoWuError } from '@zaowu-labs/core';
+import { getValue, hasFlag, parseArgs, type ParsedArgs } from './args.js';
+import { resolveCommand } from './command-routing.js';
+import { invocationPreferences, useJsonOutput, renderResult } from './presentation.js';
+import { createResult, diagnosticResult } from './output.js';
 import { buildDoctorResult, formatDoctorHuman } from './root-doctor.js';
-import {
-  formatActionHelp,
-  formatDoctorHelp,
-  formatDomainHelp,
-  formatHelp,
-  formatInitHelp,
-} from './root-help.js';
-import { DEFAULT_CONFIG_FILE_NAME, handleInit } from './root-init.js';
+import { handleInit } from './root-init.js';
 import { runSystemCommand } from './system-command.js';
+import { escapeTerminalText } from './terminal.js';
 import type { CliExecutionOptions, CliResult } from './types.js';
-import { getCliVersion } from './version.js';
-import { escapeJSONControls, escapeTerminalText } from './terminal.js';
-
-const ZAOWU_CLI_VERSION = getCliVersion();
-export { DEFAULT_CONFIG_FILE_NAME, DOMAIN_DEFINITIONS };
-
-const unknownCommandError = (command: string): ZaoWuError =>
-  new ZaoWuError({
-    code: 'UNKNOWN_COMMAND',
-    message: `Unknown command: ${command}.`,
-    why: `ZaoWu does not have a command named \`zw ${command}\`.`,
-    fix: 'Run `zw --help` to see available commands.',
-  });
-
-const unknownDomainActionError = (domainName: string, action: string): ZaoWuError =>
-  new ZaoWuError({
-    code: 'UNKNOWN_DOMAIN_ACTION',
-    message: `Unknown command: zw ${domainName} ${action}.`,
-    why: `ZaoWu has the \`${domainName}\` domain, but it does not have an action named \`${action}\`.`,
-    fix: `Run \`zw ${domainName} --help\` to see commands for this domain.`,
-  });
+export { DOMAIN_DEFINITIONS } from './domains.js';
+export { DEFAULT_CONFIG_FILE_NAME } from './root-init.js';
 
 const handleError = (error: unknown, json: boolean): CliResult => {
   const zaowuError = isZaoWuError(error)
@@ -69,184 +38,53 @@ const handleError = (error: unknown, json: boolean): CliResult => {
   );
 };
 
-const createHelpResult = (help: string, json: boolean, details = {}): CliResult =>
-  createResult(
-    0,
-    json ? JSON.stringify({ schemaVersion: 1, status: 'ok', ...details, help }) : help
-  );
-
-const executeCliInternal = async (
-  args: readonly string[],
-  options: CliExecutionOptions = {}
+const executeParsedCli = async (
+  parsed: ParsedArgs,
+  options: CliExecutionOptions
 ): Promise<CliResult> => {
-  const parsed = parseArgs(args);
-  const json = hasFlag(parsed, '--json');
-  const helpQuery = parsed.positionals[0] === 'help';
-  const wantsHelp = hasFlag(parsed, '--help') || helpQuery;
-  const wantsVersion = hasFlag(parsed, '--version');
-  const commandArgs = helpQuery ? parsed.positionals.slice(1) : parsed.positionals;
-  const command = commandArgs[0];
-  const domain = command ? findDomain(command) : undefined;
-  const commandRunner = options.commandRunner ?? runSystemCommand;
-
+  const workingDirectory = options.cwd ?? process.cwd();
+  const readPreferences = invocationPreferences(workingDirectory);
+  let json: boolean | undefined;
   try {
-    const cwd = path.resolve(options.cwd ?? process.cwd());
-    assertBooleanFlags(parsed);
-    if (wantsVersion || command === 'version') {
-      return createResult(
-        0,
-        json
-          ? JSON.stringify({ schemaVersion: 1, status: 'ok', version: ZAOWU_CLI_VERSION })
-          : ZAOWU_CLI_VERSION
-      );
-    }
-
-    if (!command) {
-      assertNoMissingOptionValues(parsed.missingValues);
-      assertSupportedOptions(parsed, []);
-      return createHelpResult(formatHelp(), json);
-    }
-
-    if (wantsHelp) {
-      if (command === 'init') {
-        return createHelpResult(formatInitHelp(), json);
-      }
-
-      if (command === 'doctor') {
-        return createHelpResult(formatDoctorHelp(), json);
-      }
-
-      if (domain) {
-        const action = commandArgs[1];
-
-        if (action) {
-          const domainCommand = findDomainCommand(domain, action);
-
-          if (!domainCommand) {
-            throw unknownDomainActionError(domain.name, action);
-          }
-
-          return createHelpResult(formatActionHelp(domain, action), json, {
-            domain: domain.name,
-            action,
-          });
-        }
-
-        return createHelpResult(formatDomainHelp(domain), json, {
-          domain: domain.name,
-          commands: domain.commands,
-        });
-      }
-    }
-
-    // Resolve the command surface before validating options, so an unknown
-    // command or action reports UNKNOWN_COMMAND / UNKNOWN_DOMAIN_ACTION instead
-    // of a misleading OPTION_UNSUPPORTED for whatever options were passed.
-    if (!domain && command !== 'doctor' && command !== 'init') {
-      throw unknownCommandError(command);
-    }
-
-    if (domain && commandArgs[1] && !findDomainCommand(domain, commandArgs[1])) {
-      throw unknownDomainActionError(domain.name, commandArgs[1]);
-    }
-
-    assertNoMissingOptionValues(parsed.missingValues);
-    assertTargetCount(commandArgs);
-    assertSupportedOptions(parsed, commandArgs);
-    assertValidOptionValues(parsed, commandArgs);
-
-    if (command === 'doctor') {
-      const doctor = await buildDoctorResult(options);
-      return createResult(0, json ? JSON.stringify(doctor) : formatDoctorHuman(doctor));
-    }
-
-    if (command === 'init') {
-      return await handleInit(parsed, options, json);
-    }
-
-    if (domain) {
-      const action = commandArgs[1];
-
-      if (!action) {
-        return createHelpResult(formatDomainHelp(domain), json, {
-          domain: domain.name,
-          commands: domain.commands,
-        });
-      }
-
-      const domainCommand = findDomainCommand(domain, action);
-
-      if (!domainCommand) {
-        throw unknownDomainActionError(domain.name, action);
-      }
-
-      if (domainCommand.status === 'planned') {
-        throw new ZaoWuError({
-          code: 'COMMAND_NOT_IMPLEMENTED',
-          message: `Command not implemented yet: zw ${domain.name} ${domainCommand.name}.`,
-          why:
-            `The \`${domain.name}\` domain is scaffolded, but \`${domainCommand.name}\` ` +
-            'is still planned and has no implementation yet.',
-          fix:
-            'Create or update the related experience spec under `docs/experience/`, ' +
-            `then implement it inside the \`packages/${domain.name}\` package.`,
-        });
-      }
-
-      const handler = getDomainActionHandler(domain.name, domainCommand.name);
-
-      if (handler) {
-        return await handler(commandArgs.slice(2), {
-          commandRunner,
-          cwd,
-          expectedPlanFingerprint: getValue(parsed, '--plan-fingerprint'),
-          json,
-          parsed,
-          yes: hasFlag(parsed, '--yes') && !hasFlag(parsed, '--dry-run'),
-          onChunk: options.onChunk,
-          signal: options.signal,
-          stdin: options.stdin,
-        });
-      }
-
-      throw new ZaoWuError({
-        code: 'COMMAND_HANDLER_MISSING',
-        message: `Command handler missing: zw ${domain.name} ${domainCommand.name}.`,
-        why:
-          `The \`${domain.name}\` domain marks \`${domainCommand.name}\` as available, ` +
-          'but the CLI has no handler wired for it.',
-        fix: 'Wire the command handler through `packages/cli` without moving domain logic into CLI.',
+    const cwd = path.resolve(workingDirectory);
+    const route = resolveCommand(parsed);
+    if ('exitCode' in route) return renderResult(route, hasFlag(parsed, '--json'));
+    json = await useJsonOutput(parsed, readPreferences);
+    let result: CliResult;
+    if (route.kind === 'action') {
+      const { onChunk } = options;
+      result = await route.handler(route.args, {
+        cwd,
+        json,
+        parsed,
+        readPreferences,
+        commandRunner: options.commandRunner ?? runSystemCommand,
+        expectedPlanFingerprint: getValue(parsed, '--plan-fingerprint'),
+        yes: hasFlag(parsed, '--yes') && !hasFlag(parsed, '--dry-run'),
+        onChunk: !json && onChunk ? (chunk) => onChunk(escapeTerminalText(chunk)) : undefined,
+        signal: options.signal,
+        stdin: options.stdin,
       });
-    }
-
-    throw unknownCommandError(command);
+    } else if (route.kind === 'doctor') {
+      const doctor = await buildDoctorResult(options);
+      result = diagnosticResult(
+        { parsed, json },
+        doctor,
+        formatDoctorHuman(doctor),
+        doctor.status === 'ok'
+      );
+    } else result = await handleInit(parsed, options, json);
+    return renderResult(result, json);
   } catch (error) {
-    return handleError(error, json);
+    json ??= await useJsonOutput(parsed, readPreferences);
+    return renderResult(handleError(error, json), json);
   }
 };
 
-export const executeCli = async (
+export const executeCli = (
   args: readonly string[],
   options: CliExecutionOptions = {}
-): Promise<CliResult> => {
-  const json = hasFlag(parseArgs(args), '--json');
-  const onChunk = options.onChunk;
-  const result = await executeCliInternal(args, {
-    ...options,
-    onChunk: !json && onChunk ? (chunk) => onChunk(escapeTerminalText(chunk)) : undefined,
-  });
-  return json
-    ? {
-        ...result,
-        stdout: escapeJSONControls(result.stdout),
-        stderr: escapeJSONControls(result.stderr),
-      }
-    : {
-        ...result,
-        stdout: result.rawStdout ? result.stdout : escapeTerminalText(result.stdout),
-        stderr: escapeTerminalText(result.stderr),
-      };
-};
+): Promise<CliResult> => executeParsedCli(parseArgs(args), options);
 
 export const runCli = async (args: readonly string[]): Promise<number> => {
   const controller = new AbortController();
@@ -261,7 +99,7 @@ export const runCli = async (args: readonly string[]): Promise<number> => {
   if (cancellable) process.on('SIGINT', cancel);
   let result: CliResult;
   try {
-    result = await executeCli(args, {
+    result = await executeParsedCli(parsed, {
       signal: controller.signal,
       stdin: stdin?.isTTY ? undefined : stdin,
       onChunk: (chunk) => {

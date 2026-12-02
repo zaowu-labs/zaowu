@@ -1,5 +1,7 @@
 import { parseCsvRecords, parseTsvRecords, serializeDelimitedLine } from './delimited.js';
 import path from 'node:path';
+import { readJsonRecords } from './json-records.js';
+import { parseQuantity } from './quantity.js';
 import {
   assertTableSize,
   assertWorkbookSize,
@@ -16,10 +18,13 @@ import {
   type DomainDefinition,
 } from '@zaowu-labs/core';
 
+type CellMode = 'stored' | 'display';
+
 export interface DataTable {
   filePath: string;
   format: 'csv' | 'tsv' | 'xlsx' | 'json';
   sheetName?: string;
+  cellMode?: CellMode;
   delimiter: ',' | '\t';
   headers: string[];
   rows: string[][];
@@ -32,6 +37,7 @@ export interface DataInspectResult {
   status: 'ok';
   filePath: string;
   sheetName?: string;
+  cellMode?: CellMode;
   rowCount: number;
   columnCount: number;
   columns: string[];
@@ -53,7 +59,9 @@ export interface DataAnalyzeResult {
   status: 'ok';
   filePath: string;
   sheetName?: string;
+  cellMode?: CellMode;
   numericColumns: NumericColumnAnalysis[];
+  precisionExcludedByColumn?: Record<string, number>;
 }
 
 export interface DataCleanResult {
@@ -61,6 +69,7 @@ export interface DataCleanResult {
   status: 'ok' | 'preview';
   inputPath: string;
   sheetName?: string;
+  cellMode?: CellMode;
   outputPath?: string;
   content: string;
   wroteFile: boolean;
@@ -82,6 +91,7 @@ export interface DataSchemaResult {
   status: 'ok';
   filePath: string;
   sheetName?: string;
+  cellMode?: CellMode;
   columns: DataColumnSchema[];
 }
 
@@ -90,11 +100,14 @@ export interface DataSampleResult {
   status: 'ok';
   filePath: string;
   sheetName?: string;
+  cellMode?: CellMode;
   rowCount: number;
+  columns: string[];
   rows: Record<string, string>[];
 }
 
 export interface DataReadOptions {
+  displayValues?: boolean;
   sheet?: string;
 }
 
@@ -124,12 +137,12 @@ export const DATA_DOMAIN: DomainDefinition = {
     },
     {
       name: 'schema',
-      summary: 'Infer a lightweight schema for CSV or TSV data',
+      summary: 'Infer column types and missing values in a table',
       status: 'available',
     },
     {
       name: 'sample',
-      summary: 'Show sample rows from CSV or TSV data',
+      summary: 'Show sample records from a table or worksheet',
       status: 'available',
     },
     {
@@ -249,6 +262,13 @@ export const loadDataTable = async (
   options: DataReadOptions = {}
 ): Promise<DataTable> => {
   const source = assertSupportedDataFile(filePath);
+  if (options.displayValues && source.format !== 'xlsx')
+    throw new ZaoWuError({
+      code: 'OPTION_VALUE_INVALID',
+      message: 'Formatted cells require an XLSX workbook.',
+      why: 'Only XLSX inputs carry worksheet number formats.',
+      fix: 'Remove --display-values for this input.',
+    });
   if (options.sheet !== undefined && source.format !== 'xlsx')
     throw new ZaoWuError({
       code: 'DATA_SHEET_NOT_FOUND',
@@ -261,72 +281,17 @@ export const loadDataTable = async (
   if (source.format === 'json') {
     try {
       const jsonContent = await readDataText(filePath, source.format);
-      const parsed = JSON.parse(stripUtf8Bom(jsonContent));
-      if (
-        !parsed ||
-        typeof parsed !== 'object' ||
-        (Array.isArray(parsed) &&
-          parsed.some((item) => !item || typeof item !== 'object' || Array.isArray(item)))
-      ) {
-        throw new ZaoWuError({
-          code: 'DATA_READ_FAILED',
-          message: 'JSON data must contain records.',
-          why: 'Table commands require an object or an array of objects; primitive and mixed arrays have no stable columns.',
-          fix: 'Use records such as [{"name":"A","amount":10}] or export a CSV table.',
-        });
+      const records = readJsonRecords(stripUtf8Bom(jsonContent));
+      const keys = new Set<string>();
+      for (const record of records) {
+        for (const key of Object.keys(record)) keys.add(key);
+        assertTableSize(records.length, keys.size);
       }
-      let rows: string[][] = [];
-      let headers: string[] = [];
-
-      if (Array.isArray(parsed)) {
-        assertTableSize(parsed.length, 0);
-        const uniqueKeys = new Set<string>();
-        for (const item of parsed) {
-          if (item && typeof item === 'object') {
-            for (const key of Object.keys(item)) {
-              uniqueKeys.add(key);
-              assertTableSize(parsed.length, uniqueKeys.size);
-            }
-          }
-        }
-        const sourceKeys = Array.from(uniqueKeys);
-        headers = normalizeHeaders(sourceKeys);
-
-        for (const item of parsed) {
-          const row: string[] = [];
-          if (item && typeof item === 'object') {
-            const obj = item as Record<string, unknown>;
-            for (const key of sourceKeys) {
-              const val = Object.hasOwn(obj, key) ? obj[key] : undefined;
-              row.push(
-                val === undefined || val === null
-                  ? ''
-                  : (typeof val === 'object' ? JSON.stringify(val) : String(val)).trim()
-              );
-            }
-          } else {
-            for (let i = 0; i < headers.length; i++) {
-              row.push(item === undefined || item === null ? '' : String(item).trim());
-            }
-          }
-          rows.push(row);
-        }
-      } else if (parsed && typeof parsed === 'object') {
-        const sourceKeys = Object.keys(parsed);
-        assertTableSize(1, sourceKeys.length);
-        headers = normalizeHeaders(sourceKeys);
-        const row: string[] = [];
-        const obj = parsed as Record<string, unknown>;
-        for (const key of sourceKeys) {
-          const val = obj[key];
-          row.push(
-            val === undefined || val === null
-              ? ''
-              : (typeof val === 'object' ? JSON.stringify(val) : String(val)).trim()
-          );
-        }
-        rows.push(row);
-      }
+      const sourceKeys = [...keys];
+      const headers = normalizeHeaders(sourceKeys);
+      const rows = records.map((record) =>
+        sourceKeys.map((key) => (Object.hasOwn(record, key) ? record[key] : ''))
+      );
 
       return {
         filePath,
@@ -387,6 +352,7 @@ export const loadDataTable = async (
       const rows = sheet
         ? (XLSX.utils.sheet_to_json(sheet, {
             header: 1,
+            raw: !options.displayValues,
             defval: '',
           }) as unknown[][])
         : [];
@@ -410,6 +376,7 @@ export const loadDataTable = async (
         filePath,
         format: source.format,
         sheetName,
+        cellMode: options.displayValues ? 'display' : 'stored',
         delimiter: source.delimiter,
         headers,
         rows: dataRows,
@@ -475,10 +442,11 @@ const assertSafeDataOutputPath = (inputPath: string, outputPath: string): Promis
 
 const getMissingByColumn = (table: DataTable): Record<string, number> => {
   return Object.fromEntries(
-    table.headers.map((header, index) => [
-      header,
-      table.rows.filter((row) => !row[index]?.trim()).length,
-    ])
+    table.headers.map((header, index) => {
+      let missing = 0;
+      for (const row of table.rows) if (!row[index]) missing++;
+      return [header, missing];
+    })
   );
 };
 
@@ -493,6 +461,7 @@ export const inspectData = async (
     status: 'ok',
     filePath,
     sheetName: table.sheetName,
+    cellMode: table.cellMode,
     rowCount: table.rows.length,
     columnCount: table.headers.length,
     columns: table.headers,
@@ -534,6 +503,7 @@ export const analyzeData = async (
 ): Promise<DataAnalyzeResult> => {
   const table = await loadDataTable(filePath, options);
   const numericColumns: NumericColumnAnalysis[] = [];
+  const precisionExcludedByColumn: Record<string, number> = Object.create(null);
 
   for (const [index, header] of table.headers.entries()) {
     const numbers: number[] = [];
@@ -545,13 +515,17 @@ export const analyzeData = async (
       const text = (row[index] ?? '').trim();
       if (!text) {
         missingCount++;
-      } else if (isNumericText(text)) {
-        const value = Number(text);
+        continue;
+      }
+      const value = parseQuantity(text);
+      if (typeof value === 'number') {
         numbers.push(value);
         min = Math.min(min, value);
         max = Math.max(max, value);
       } else {
         nonNumericCount++;
+        if (value === 'precision')
+          precisionExcludedByColumn[header] = (precisionExcludedByColumn[header] ?? 0) + 1;
       }
     }
     if (numbers.length === 0) continue;
@@ -571,13 +545,15 @@ export const analyzeData = async (
     status: 'ok',
     filePath,
     sheetName: table.sheetName,
+    cellMode: table.cellMode,
     numericColumns,
+    ...(Object.keys(precisionExcludedByColumn).length ? { precisionExcludedByColumn } : {}),
   };
 };
 
 export const cleanData = async (
   inputPath: string,
-  options: { outputPath?: string; yes?: boolean; sheet?: string; expectedContent?: string } = {}
+  options: DataReadOptions & { outputPath?: string; yes?: boolean; expectedContent?: string } = {}
 ): Promise<DataCleanResult> => {
   // Clean emits delimited output. JSON input would be silently converted to
   // CSV, which violates "no magic without control" — refuse instead.
@@ -637,6 +613,7 @@ export const cleanData = async (
     status: options.outputPath && !options.yes ? 'preview' : 'ok',
     inputPath,
     sheetName: table.sheetName,
+    cellMode: table.cellMode,
     outputPath: options.outputPath,
     content,
     wroteFile: Boolean(options.outputPath && options.yes),
@@ -679,28 +656,15 @@ const isPercentLike = (value: string): boolean => {
 };
 
 const isCurrencyLike = (value: string): boolean => {
-  const trimmed = value.trim();
-
-  return (
-    /^(?:[$€£¥]\s*)?[-+]?(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?(?:\s*(?:USD|EUR|GBP|CNY|JPY))?$/.test(
-      trimmed
-    ) && /[$€£¥,]|\b(?:USD|EUR|GBP|CNY|JPY)\b/.test(trimmed)
+  const amount = value.replace(
+    /^(?:[$€£¥]|USD|EUR|GBP|CNY|JPY)\s*|\s*(?:USD|EUR|GBP|CNY|JPY)$/i,
+    ''
   );
+  return amount !== value && /^[+-]?(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/.test(amount);
 };
 
-/**
- * Strict numeric predicate for schema inference and numeric analysis.
- * `Number()` alone misclassifies real-world identifier columns: it accepts
- * leading-zero values (`01234` ZIP codes, phone fragments, SKUs) and hex
- * (`0x1A`). Decimal and scientific notation stay supported.
- */
-const isNumericText = (value: string): boolean =>
-  /^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/.test(value) &&
-  !/^[+-]?0\d/.test(value) &&
-  Number.isFinite(Number(value));
-
 const getValueType = (value: string): Exclude<DataColumnSchema['type'], 'empty' | 'mixed'> => {
-  if (isNumericText(value)) {
+  if (typeof parseQuantity(value) === 'number') {
     return 'number';
   }
 
@@ -723,16 +687,26 @@ const getValueType = (value: string): Exclude<DataColumnSchema['type'], 'empty' 
   return 'string';
 };
 
-const getColumnType = (values: readonly string[]): DataColumnSchema['type'] => {
-  const nonEmpty = values.filter((value) => value.trim());
+const profileColumn = (table: DataTable, column: string, index: number): DataColumnSchema => {
+  const examples = new Set<string>();
+  let type: DataColumnSchema['type'] = 'empty';
+  let nullable = false;
 
-  if (nonEmpty.length === 0) {
-    return 'empty';
+  for (const row of table.rows) {
+    const value = row[index];
+    if (!value) {
+      nullable = true;
+    } else if (!examples.has(value)) {
+      if (examples.size < 3) examples.add(value);
+      if (type !== 'mixed') {
+        const next = getValueType(value);
+        type = type === 'empty' || type === next ? next : 'mixed';
+      }
+    }
+    // All three reported properties are final at this point.
+    if (type === 'mixed' && nullable && examples.size === 3) break;
   }
-
-  const inferredTypes = new Set(nonEmpty.map(getValueType));
-
-  return inferredTypes.size === 1 ? [...inferredTypes][0]! : 'mixed';
+  return { column, index, type, nullable, examples: [...examples] };
 };
 
 export const inferDataSchema = async (
@@ -746,23 +720,14 @@ export const inferDataSchema = async (
     status: 'ok',
     filePath,
     sheetName: table.sheetName,
-    columns: table.headers.map((header, index) => {
-      const values = table.rows.map((row) => row[index] ?? '');
-
-      return {
-        column: header,
-        index,
-        type: getColumnType(values),
-        nullable: values.some((value) => !value.trim()),
-        examples: [...new Set(values.filter(Boolean))].slice(0, 3),
-      };
-    }),
+    cellMode: table.cellMode,
+    columns: table.headers.map((header, index) => profileColumn(table, header, index)),
   };
 };
 
 export const sampleData = async (
   filePath: string,
-  options: { rows?: number; sheet?: string } = {}
+  options: DataReadOptions & { rows?: number } = {}
 ): Promise<DataSampleResult> => {
   const table = await loadDataTable(filePath, options);
   const requestedRows = options.rows ?? 5;
@@ -779,7 +744,9 @@ export const sampleData = async (
     status: 'ok',
     filePath,
     sheetName: table.sheetName,
+    cellMode: table.cellMode,
     rowCount: rows.length,
+    columns: table.headers,
     rows,
   };
 };

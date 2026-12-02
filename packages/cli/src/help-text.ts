@@ -1,3 +1,5 @@
+import { COMMON_HELP } from './option-registry.js';
+
 export const ACTION_HELP: Record<string, Record<string, string>> = {
   ai: {
     ask: `ZaoWu AI Ask
@@ -20,7 +22,7 @@ Options:
   --yes              Confirm network access and/or answer file creation
   --plan-fingerprint <hash>
                      Require the current plan to match a prior preview
-  --json             Output machine-readable JSON
+${COMMON_HELP}
   --raw              Print only the completed answer to stdout. Previews use stderr
 
 Examples:
@@ -42,7 +44,7 @@ Description:
 
 Options:
   --provider <id>    Validate one provider in detail
-  --json             Output machine-readable JSON`,
+${COMMON_HELP}`,
   },
   auto: {
     validate: `ZaoWu Auto Validate
@@ -54,7 +56,8 @@ Description:
   Validate a JSON or YAML workflow without running it.
 
 Options:
-  --json             Output machine-readable JSON`,
+  --strict           Exit 1 for a diagnostic warning. The report stays on stdout
+${COMMON_HELP}`,
     plan: `ZaoWu Auto Plan
 
 Usage:
@@ -64,7 +67,8 @@ Description:
   Show the dry execution plan, permissions, variable substitution, blocked steps, and warnings.
 
 Options:
-  --json             Output machine-readable JSON`,
+  --strict           Exit 1 for warnings or blocked steps. The report stays on stdout
+${COMMON_HELP}`,
     run: `ZaoWu Auto Run
 
 Usage:
@@ -79,7 +83,7 @@ Options:
   --yes              Confirm supported non-shell steps
   --plan-fingerprint <hash>
                      Require the current plan to match a prior preview
-  --json             Output machine-readable JSON`,
+${COMMON_HELP}`,
   },
   config: {
     show: `ZaoWu Config Show
@@ -91,7 +95,7 @@ Description:
   Show the resolved ZaoWu configuration.
 
 Options:
-  --json             Output machine-readable JSON`,
+${COMMON_HELP}`,
     path: `ZaoWu Config Path
 
 Usage:
@@ -101,7 +105,7 @@ Description:
   Print the resolved configuration file path.
 
 Options:
-  --json             Output machine-readable JSON`,
+${COMMON_HELP}`,
     validate: `ZaoWu Config Validate
 
 Usage:
@@ -111,7 +115,8 @@ Description:
   Parse and validate the resolved configuration file.
 
 Options:
-  --json             Output machine-readable JSON`,
+  --strict           Exit 1 for a diagnostic warning. The report stays on stdout
+${COMMON_HELP}`,
     get: `ZaoWu Config Get
 
 Usage:
@@ -121,7 +126,7 @@ Description:
   Read one supported key, such as project.name or ai.provider.
 
 Options:
-  --json             Output machine-readable JSON`,
+${COMMON_HELP}`,
     set: `ZaoWu Config Set
 
 Usage:
@@ -136,7 +141,7 @@ Options:
   --global           Write the user-level config instead of the project config
   --plan-fingerprint <hash>
                      Require the current plan to match a prior preview
-  --json             Output machine-readable JSON`,
+${COMMON_HELP}`,
     migrate: `ZaoWu Config Migrate
 
 Usage:
@@ -150,7 +155,7 @@ Options:
   --yes              Write the migrated config file
   --plan-fingerprint <hash>
                      Require the current plan to match a prior preview
-  --json             Output machine-readable JSON`,
+${COMMON_HELP}`,
   },
   data: {
     inspect: `ZaoWu Data Inspect
@@ -163,18 +168,20 @@ Description:
 
 Options:
   --sheet <name>     XLSX sheet name, defaults to the first sheet
-  --json             Output machine-readable JSON`,
+  --display-values   Read formatted XLSX text (default: stored values)
+${COMMON_HELP}`,
     analyze: `ZaoWu Data Analyze
 
 Usage:
   zw data analyze <file.csv|file.tsv|file.json|file.xlsx> [options]
 
 Description:
-  Analyze numeric columns in supported data files.
+  Analyze quantities including comma-grouped thousands. Reports precision exclusions.
 
 Options:
   --sheet <name>     XLSX sheet name, defaults to the first sheet
-  --json             Output machine-readable JSON`,
+  --display-values   Read formatted XLSX text (default: stored values)
+${COMMON_HELP}`,
     clean: `ZaoWu Data Clean
 
 Usage:
@@ -186,13 +193,15 @@ Description:
   use the source delimiter (CSV for XLSX). Use CSV for cells with tabs or newlines.
 
 Options:
+  --raw              Print exact converted content for pipes. Write previews use stderr
   --output <path>    Output file path
   --sheet <name>     XLSX sheet name, defaults to the first sheet
+  --display-values   Read formatted XLSX text (default: stored values)
   --dry-run          Force preview mode
   --yes              Write the cleaned output file
   --plan-fingerprint <hash>
                      Require the current plan to match a prior preview
-  --json             Output machine-readable JSON`,
+${COMMON_HELP}`,
     schema: `ZaoWu Data Schema
 
 Usage:
@@ -203,7 +212,8 @@ Description:
 
 Options:
   --sheet <name>     XLSX sheet name, defaults to the first sheet
-  --json             Output machine-readable JSON`,
+  --display-values   Read formatted XLSX text (default: stored values)
+${COMMON_HELP}`,
     sample: `ZaoWu Data Sample
 
 Usage:
@@ -215,7 +225,8 @@ Description:
 Options:
   --rows <count>     Number of rows to return, defaults to 5
   --sheet <name>     XLSX sheet name, defaults to the first sheet
-  --json             Output machine-readable JSON`,
+  --display-values   Read formatted XLSX text (default: stored values)
+${COMMON_HELP}`,
     sheets: `ZaoWu Data Sheets
 
 Usage:
@@ -225,7 +236,7 @@ Description:
   List available sheets in a spreadsheet workbook.
 
 Options:
-  --json             Output machine-readable JSON`,
+${COMMON_HELP}`,
   },
   dev: {
     status: `ZaoWu Dev Status
@@ -237,7 +248,7 @@ Description:
   Show Git branch, staged, unstaged, and untracked files.
 
 Options:
-  --json             Output machine-readable JSON`,
+${COMMON_HELP}`,
     review: `ZaoWu Dev Review
 
 Usage:
@@ -257,7 +268,7 @@ Options:
   --yes              Confirm an AI provider request
   --plan-fingerprint <hash>
                      Require the current plan to match a prior preview
-  --json             Output machine-readable JSON`,
+${COMMON_HELP}`,
     commit: `ZaoWu Dev Commit
 
 Usage:
@@ -274,7 +285,7 @@ Options:
   --yes              Confirm an AI provider request
   --plan-fingerprint <hash>
                      Require the current plan to match a prior preview
-  --json             Output machine-readable JSON`,
+${COMMON_HELP}`,
     sync: `ZaoWu Dev Sync
 
 Usage:
@@ -289,7 +300,7 @@ Options:
   --discard-local    Required with --yes to discard tracked changes, local commits, or obstructing untracked or ignored paths
   --plan-fingerprint <hash>
                      Require the current plan to match a prior preview
-  --json             Output machine-readable JSON`,
+${COMMON_HELP}`,
   },
   doc: {
     summary: `ZaoWu Doc Summary
@@ -301,7 +312,7 @@ Description:
   Summarize locally using the first three prose lines (no model request).
 
 Options:
-  --json             Output machine-readable JSON`,
+${COMMON_HELP}`,
     extract: `ZaoWu Doc Extract
 
 Usage:
@@ -311,7 +322,7 @@ Description:
   Extract headings, links, code block counts, and frontmatter.
 
 Options:
-  --json             Output machine-readable JSON`,
+${COMMON_HELP}`,
     convert: `ZaoWu Doc Convert
 
 Usage:
@@ -322,12 +333,13 @@ Description:
 
 Options:
   --format <format>  markdown or text
+  --raw              Print exact converted content for pipes. Write previews use stderr
   --output <path>    Output file path
   --dry-run          Force preview mode
   --yes              Write the output file
   --plan-fingerprint <hash>
                      Require the current plan to match a prior preview
-  --json             Output machine-readable JSON`,
+${COMMON_HELP}`,
     outline: `ZaoWu Doc Outline
 
 Usage:
@@ -337,7 +349,7 @@ Description:
   Create an outline from Markdown headings.
 
 Options:
-  --json             Output machine-readable JSON`,
+${COMMON_HELP}`,
     search: `ZaoWu Doc Search
 
 Usage:
@@ -347,7 +359,7 @@ Description:
   Search a supported document for a keyword.
 
 Options:
-  --json             Output machine-readable JSON`,
+${COMMON_HELP}`,
   },
   plugin: {
     list: `ZaoWu Plugin List
@@ -359,7 +371,7 @@ Description:
   List locally installed plugin manifests.
 
 Options:
-  --json             Output machine-readable JSON`,
+${COMMON_HELP}`,
     install: `ZaoWu Plugin Install
 
 Usage:
@@ -374,7 +386,7 @@ Options:
   --yes              Write the local plugin manifest
   --plan-fingerprint <hash>
                      Require the current plan to match a prior preview
-  --json             Output machine-readable JSON`,
+${COMMON_HELP}`,
     remove: `ZaoWu Plugin Remove
 
 Usage:
@@ -388,7 +400,7 @@ Options:
   --yes              Remove the local plugin manifest
   --plan-fingerprint <hash>
                      Require the current plan to match a prior preview
-  --json             Output machine-readable JSON`,
+${COMMON_HELP}`,
     validate: `ZaoWu Plugin Validate
 
 Usage:
@@ -398,7 +410,8 @@ Description:
   Validate a plugin id, zaowu.plugin.json, plugin.json, or local source directory.
 
 Options:
-  --json             Output machine-readable JSON`,
+  --strict           Exit 1 for a diagnostic warning. The report stays on stdout
+${COMMON_HELP}`,
   },
   teach: {
     plan: `ZaoWu Teach Plan
@@ -407,22 +420,22 @@ Usage:
   zw teach plan <topic-or-file> [options]
 
 Description:
-  Create a small teaching plan from a topic or readable file.
+  Create a local plan from a topic or text file. Use ./ to identify an explicit path.
 
 Options:
-  --json             Output machine-readable JSON`,
+${COMMON_HELP}`,
     quiz: `ZaoWu Teach Quiz
 
 Usage:
   zw teach quiz <topic-or-file> [options]
 
 Description:
-  Create practice questions from a topic or readable file.
+  Create distinct questions from a topic or text file. Missing explicit paths fail.
 
 Options:
   --format <value>   Output format (text or canvas-csv), defaults to text
-  --count <number>   Number of questions to create (1-20), defaults to 3
-  --json             Output machine-readable JSON`,
+  --count <number>   Maximum questions (1-20), defaults to 3. Shortfalls are reported
+${COMMON_HELP}`,
   },
   web: {
     inspect: `ZaoWu Web Inspect
@@ -438,7 +451,7 @@ Options:
   --yes              Perform the network request
   --plan-fingerprint <hash>
                      Require the current plan to match a prior preview
-  --json             Output machine-readable JSON`,
+${COMMON_HELP}`,
     fetch: `ZaoWu Web Fetch
 
 Usage:
@@ -452,6 +465,6 @@ Options:
   --yes              Perform the network request
   --plan-fingerprint <hash>
                      Require the current plan to match a prior preview
-  --json             Output machine-readable JSON`,
+${COMMON_HELP}`,
   },
 };

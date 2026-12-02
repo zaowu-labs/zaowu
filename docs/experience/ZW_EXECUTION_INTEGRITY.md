@@ -37,8 +37,8 @@ is successful only when the provider has not reported truncation or failure.
 
 No JSON keys are removed. Paths for file operations become absolute. Config and
 plugin metadata are limited to one MiB. Workflow bytes are bounded before parsing
-under the existing character limit. Teaching file input is bounded and retains
-literal-topic behavior for nonexistent paths. Invalid installed plugin metadata
+under the existing character limit. Teaching file input is bounded. Explicit missing paths fail with recovery guidance.
+Topics such as `Node.js` and `CI/CD` can be used directly. Invalid installed plugin metadata
 is represented by the existing unreadable-manifest result, never arbitrary JSON.
 
 ## 8. AI Behavior

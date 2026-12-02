@@ -16,13 +16,14 @@ import {
   assertOperationPlanFingerprint,
   createContentOperationSubjects,
   createOperationPlan,
-  formatConfirmCommand,
+  formatConfirmation,
   formatCounts,
   formatFinding,
   formatList,
   formatOperationPlan,
   hasFlag,
   resolveAiProvider,
+  providerSetupHint,
   result,
   withOperationPlan,
   ZaoWuError,
@@ -81,11 +82,12 @@ const buildAiOperationPlan = (
 };
 
 const buildAiConfirmCommand = (
+  context: DomainHandlerContext,
   commandParts: readonly string[],
   ai: ResolvedAiProvider,
   operationPlan: OperationPlan
 ): string =>
-  formatConfirmCommand([
+  formatConfirmation(context.parsed, [
     ...commandParts,
     '--ai',
     '--provider',
@@ -113,6 +115,7 @@ const formatAiPreviewHuman = (
     formatOperationPlan(operationPlan),
     '',
     'No provider request was sent.',
+    ...providerSetupHint(ai.provider),
     '',
     'To send exactly this AI request, run:',
     `  ${confirmCommand}`,
@@ -141,7 +144,12 @@ export const handleDevCommit: DomainActionHandler = async (_args, context) => {
     });
 
     if (ai.provider.network && !context.yes) {
-      const confirmCommand = buildAiConfirmCommand(['zw', 'dev', 'commit'], ai, operationPlan);
+      const confirmCommand = buildAiConfirmCommand(
+        context,
+        ['zw', 'dev', 'commit'],
+        ai,
+        operationPlan
+      );
       const human = formatAiPreviewHuman('ZaoWu Dev Commit', ai, operationPlan, confirmCommand);
 
       return result(
@@ -256,6 +264,7 @@ export const handleDevReview: DomainActionHandler = async (_args, context) => {
 
     if (ai.provider.network && !context.yes) {
       const confirmCommand = buildAiConfirmCommand(
+        context,
         ['zw', 'dev', 'review', ...modeFlags],
         ai,
         operationPlan
@@ -307,6 +316,9 @@ export const handleDevReview: DomainActionHandler = async (_args, context) => {
     `Files: ${payload.summary.files.length}`,
     `Changes: +${payload.summary.additions}/-${payload.summary.deletions}`,
     '',
+    ...(payload.summary.untrackedFiles.length > 0
+      ? ['Untracked paths (names only):', formatList(payload.summary.untrackedFiles), '']
+      : []),
     'Categories:',
     formatCounts(payload.summary.categories),
     '',
@@ -341,6 +353,9 @@ export const handleDevStatus: DomainActionHandler = async (_args, context) => {
     'ZaoWu Dev Status',
     '',
     `Branch: ${status.branch}`,
+    ...(status.ahead || status.behind
+      ? [`Upstream: ${status.ahead} ahead, ${status.behind} behind`]
+      : []),
     `Clean: ${status.clean ? 'yes' : 'no'}`,
     '',
     `Staged: ${status.staged.length}`,
@@ -369,7 +384,7 @@ export const handleDevSync: DomainActionHandler = async (_args, context) => {
   const requiresDiscardLocal = operationPlan.notes.some((note) =>
     note.includes('Confirmed sync requires both --yes and --discard-local')
   );
-  const confirmCommand = formatConfirmCommand([
+  const confirmCommand = formatConfirmation(context.parsed, [
     'zw',
     'dev',
     'sync',

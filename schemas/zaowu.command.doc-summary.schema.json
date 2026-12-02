@@ -23,6 +23,7 @@
       "minimum": 0
     },
     "wordCount": {
+      "description": "Estimated word count of the extracted document, with Unicode segmentation for Chinese and Japanese runs.",
       "type": "integer",
       "minimum": 0
     },

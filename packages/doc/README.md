@@ -6,6 +6,12 @@ This package extracts and summarizes text from supported document inputs,
 including text-like files, HTML, PDF, and DOCX in the foundation version.
 HTML extraction preserves heading levels and lightweight table row structure
 when producing text for outline, search, summary, or conversion commands.
+`extractDocument` lists body anchor destinations in document order. Markdown
+export retains relative links, fragments, HTTP(S) and mailto links. Text export
+keeps link labels. HTML outlines use heading elements, and preformatted blocks
+remain literal on export. Markdown extraction and text conversion share the
+same handling of inline links, single-line reference definitions, linked images
+and angle-bracket autolinks. Metadata and code examples stay outside link extraction. The extractor reads local markup without loading a page or evaluating CSS.
 
 Call `outlineDocument("notes.md")` from Node.js or use `zw doc outline notes.md`
 with the [ZaoWu CLI](https://www.npmjs.com/package/@zaowu-labs/cli).
@@ -53,7 +59,8 @@ returning a misleading successful empty summary. Concurrent PDF extraction
 serializes temporary runtime shims and restores the original globals.
 
 `summary` explicitly reports `method: "extractive"`: it takes the first three
-prose lines, without calling a model. Frontmatter, fenced code, and headings do
+prose lines, without calling a model. The word count uses the runtime's Unicode
+word segmenter for Chinese and Japanese text and ignores standalone Markdown punctuation. Frontmatter, fenced code, and headings do
 not become summary prose; fenced examples do not create false outline headings.
 See [the report-to-model recipe](https://github.com/zaowu-labs/zaowu/blob/main/docs/WORKFLOWS.md).
 

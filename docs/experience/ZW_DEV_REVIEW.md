@@ -151,3 +151,11 @@ Zero-length new-file ranges can identify a hunk but supply no new-file lines.
 Unverifiable locations are omitted with a visible explanation. Prompts request
 concrete introduced defects and treat diff content as untrusted evidence.
 No guarantee of model review quality or correctness follows from location checks.
+
+## Checks for the selected change
+
+Recommend a whitespace check for the selected tracked diff and describe which
+project tests or validation to run based on the changed files. An untracked-only
+review must explain how to include those files. Suggestions must also work in
+repositories with no JavaScript manifest. A changed Node manifest alone does
+not identify its package manager.

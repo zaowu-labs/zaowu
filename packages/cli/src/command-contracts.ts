@@ -1,5 +1,4 @@
-import { findDomainCommand } from '@zaowu-labs/core';
-import { findDomain } from './domains.js';
+import { DOMAIN_DEFINITIONS } from './domains.js';
 
 export interface CommandContract {
   id: string;
@@ -13,20 +12,6 @@ export interface CommandContract {
 
 const commandSchemaFile = (id: string): string =>
   `schemas/zaowu.command.${id.replace('.', '-')}.schema.json`;
-
-const isDomainCommandSensitive = (domainName: string, action: string): boolean => {
-  const domain = findDomain(domainName);
-  const command = domain ? findDomainCommand(domain, action) : undefined;
-
-  if (!command) {
-    throw new Error(
-      `Command contract references unknown command: ${domainName} ${action}. ` +
-        'Declare it in the domain package before adding a contract.'
-    );
-  }
-
-  return Boolean(command.sensitive);
-};
 
 /**
  * Root command surfaces tracked in docs/CAPABILITY_MATRIX.md that are not
@@ -63,51 +48,24 @@ export const COMMAND_CONTRACTS: readonly CommandContract[] = [
     sensitive: false,
     schemaFile: commandSchemaFile('doctor'),
   },
-  ...[
-    ['ai', 'ask', 'ZaoWu AI Ask'],
-    ['ai', 'providers', 'ZaoWu AI Providers'],
-    ['auto', 'validate', 'ZaoWu Auto Validate'],
-    ['auto', 'plan', 'ZaoWu Auto Plan'],
-    ['auto', 'run', 'ZaoWu Auto Run'],
-    ['config', 'show', 'ZaoWu Config Show'],
-    ['config', 'path', 'ZaoWu Config Path'],
-    ['config', 'validate', 'ZaoWu Config Validate'],
-    ['config', 'get', 'ZaoWu Config Get'],
-    ['config', 'set', 'ZaoWu Config Set'],
-    ['config', 'migrate', 'ZaoWu Config Migrate'],
-    ['data', 'inspect', 'ZaoWu Data Inspect'],
-    ['data', 'analyze', 'ZaoWu Data Analyze'],
-    ['data', 'clean', 'ZaoWu Data Clean'],
-    ['data', 'schema', 'ZaoWu Data Schema'],
-    ['data', 'sample', 'ZaoWu Data Sample'],
-    ['data', 'sheets', 'ZaoWu Data Sheets'],
-    ['dev', 'status', 'ZaoWu Dev Status'],
-    ['dev', 'review', 'ZaoWu Dev Review'],
-    ['dev', 'commit', 'ZaoWu Dev Commit'],
-    ['dev', 'sync', 'ZaoWu Dev Sync'],
-    ['doc', 'summary', 'ZaoWu Doc Summary'],
-    ['doc', 'extract', 'ZaoWu Doc Extract'],
-    ['doc', 'convert', 'ZaoWu Doc Convert'],
-    ['doc', 'outline', 'ZaoWu Doc Outline'],
-    ['doc', 'search', 'ZaoWu Doc Search'],
-    ['plugin', 'list', 'ZaoWu Plugin List'],
-    ['plugin', 'install', 'ZaoWu Plugin Install'],
-    ['plugin', 'remove', 'ZaoWu Plugin Remove'],
-    ['plugin', 'validate', 'ZaoWu Plugin Validate'],
-    ['teach', 'plan', 'ZaoWu Teach Plan'],
-    ['teach', 'quiz', 'ZaoWu Teach Quiz'],
-    ['web', 'inspect', 'ZaoWu Web Inspect'],
-    ['web', 'fetch', 'ZaoWu Web Fetch'],
-  ].map(([domain, action, title]) => ({
-    id: `${domain}.${action}`,
-    args: [domain, action],
-    helpArgs: [domain, action, '--help'],
-    helpIncludes: [title, `zw ${domain} ${action}`],
-    json: true,
-    // Sensitivity has exactly one source of truth: the domain package's own
-    // command declaration. Deriving it here removes the drift risk of two
-    // independent boolean tables.
-    sensitive: isDomainCommandSensitive(domain, action),
-    schemaFile: commandSchemaFile(`${domain}.${action}`),
-  })),
+  ...DOMAIN_DEFINITIONS.flatMap((domain) =>
+    domain.commands
+      .filter((action) => action.status === 'available')
+      .map((action) => {
+        const args = [domain.name, action.name];
+        const id = args.join('.');
+        const title = args
+          .map((part) => (part === 'ai' ? 'AI' : part[0].toUpperCase() + part.slice(1)))
+          .join(' ');
+        return {
+          id,
+          args,
+          helpArgs: [...args, '--help'],
+          helpIncludes: ['ZaoWu ' + title, 'zw ' + args.join(' ')],
+          json: true,
+          sensitive: Boolean(action.sensitive),
+          schemaFile: commandSchemaFile(id),
+        };
+      })
+  ),
 ];

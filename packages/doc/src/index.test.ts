@@ -181,6 +181,21 @@ describe('doc domain', () => {
     }
   });
 
+  it('converts underlined titles and prose links while retaining literal code blocks', async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'zaowu-doc-text-'));
+    try {
+      const input = path.join(root, 'lesson.md');
+      const code = ['~~~md', '# Literal', '[example](here)', '~~~', '    # Indented'];
+      await writeFile(input, ['Report', '====', '', 'Read [this](notes.md).', ...code].join('\r'));
+      const converted = await convertDocument(input, { format: 'text' });
+      expect(converted.content).toBe(['Report', '', 'Read this.', ...code].join('\r'));
+      expect((await summarizeDocument(input)).title).toBe('Report');
+      expect((await searchDocument(input, 'Read')).matches[0].line).toBe(4);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   it('creates a heading outline', async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), 'zaowu-doc-'));
     const filePath = path.join(root, 'note.md');
@@ -454,4 +469,93 @@ describe('doc domain', () => {
       await rm(root, { recursive: true, force: true });
     }
   });
+});
+
+it('uses the same prose links for extraction and conversion, including titles and balanced destinations', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'zw-md-sources-'));
+  const file = path.join(root, 'report.md');
+  try {
+    const ticks = String.fromCharCode(96);
+    const prefix = ['---', 'source: "[author](ignored)"', '---', '# Weekly'];
+    const prose = [
+      'Read [guide](manual(v2).md "May edition") and [next](<relative path>),',
+      'see [this\\] note](a\\(b\\)) or [two',
+      'lines](destination).',
+      ticks +
+        '[literal](code)' +
+        ticks +
+        ' and ' +
+        ticks.repeat(2) +
+        'example ' +
+        ticks +
+        ' [literal](also-code)' +
+        ticks.repeat(2) +
+        '.',
+    ];
+    const code = ['~~~md', '[example](fenced)', '~~~', '    [literal](indented)'];
+    await writeFile(file, [...prefix, ...prose, ...code].join('\r\n'));
+    expect(await extractDocument(file)).toMatchObject({
+      links: ['manual(v2).md', 'relative path', 'a(b)', 'destination'],
+      headings: ['Weekly'],
+      codeBlockCount: 1,
+    });
+    const text = (await convertDocument(file, { format: 'text' })).content;
+    expect(text).toContain('Read guide and next,\r\nsee this] note or two\r\nlines.');
+    expect(text).toContain(prose.at(-1));
+    expect(text).toContain(code.join('\r\n'));
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+it('resolves referenced images, linked images and autolinks in document order', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'zw-handbook-'));
+  try {
+    const file = path.join(root, 'notes.md');
+    await writeFile(
+      file,
+      '[![manual][Cover]](manual.pdf) and [the manual][DOCS] and [Cover][].\nSee <https://example.org> or <info@example.org>.\n\n[cover]: <cover image.png> "Cover"\n[docs]: manual.pdf\n[docs]: duplicate.pdf\n'
+    );
+    expect((await extractDocument(file)).links).toEqual([
+      'manual.pdf',
+      'cover image.png',
+      'manual.pdf',
+      'cover image.png',
+      'https://example.org',
+      'mailto:info@example.org',
+    ]);
+    expect((await convertDocument(file, { format: 'text' })).content.trim()).toBe(
+      'manual and the manual and Cover.\nSee https://example.org or info@example.org.'
+    );
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+it('derives HTML structure from elements and preserves preformatted content during export', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'zw-html-structure-'));
+  try {
+    const file = path.join(root, 'article.html');
+    await writeFile(
+      file,
+      '<p># literal</p><h2>Rotating\n <em>machinery</em></h2><p>===</p><pre>  example [x]\n~~~\n# code</pre><p>End.</p>'
+    );
+    expect((await outlineDocument(file)).outline).toEqual([
+      { level: 2, title: 'Rotating machinery', line: 2 },
+    ]);
+    expect(await extractDocument(file)).toMatchObject({
+      headings: ['Rotating machinery'],
+      frontmatter: {},
+      codeBlockCount: 1,
+    });
+    expect((await summarizeDocument(file)).summary).toBe('# literal === End.');
+    const markdown = (await convertDocument(file)).content;
+    expect(markdown).toContain('\\# literal\n## Rotating machinery\n\\===');
+    expect(markdown).toContain('~~~~\n  example [x]\n~~~\n# code\n~~~~');
+    const roundtrip = path.join(root, 'export.md');
+    await writeFile(roundtrip, markdown);
+    expect((await extractDocument(roundtrip)).headings).toEqual(['Rotating machinery']);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });

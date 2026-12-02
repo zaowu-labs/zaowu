@@ -5,6 +5,8 @@ by domain so future work does not mix unrelated tools.
 
 ## Global Rules
 
+- `zw help --search <keyword>` discovers commands in English and Chinese. Add a domain to limit the search. Each result includes an example and its direct help command.
+- `defaults.output` configures presentation for ordinary commands. `--human` and `--json` override that choice for one invocation. Help and version use human output unless JSON is explicit.
 - Default output is human-readable.
 - Use `--json` for machine-readable output.
 - Use `--help` on root, domains, and actions.
@@ -61,6 +63,10 @@ Supported keys:
 - `defaults.output`
 - `paths.workspace`
 - `paths.cache`
+
+Validation checks declared project and global fields before resolving defaults.
+A partial project file inherits missing preferences. Inspect the proposed file
+before confirming a canonical migration, which makes those values explicit.
 
 The public config shape is documented in `schemas/zaowu.config.schema.json`.
 
@@ -173,6 +179,7 @@ Common failures:
 
 Safety:
 
+- `zw doc convert notes.md --format text --raw` writes only converted text to a pipe.
 - Conversion previews by default when `--output` is used.
 - Use `--yes` to write the output file.
 - Confirmed conversion refuses to overwrite the input file or an existing output
@@ -184,7 +191,7 @@ Current format support:
   `.html`, `.htm`, `.pdf`, `.docx`
 - PDF and DOCX are extracted as text. Rich layout, comments, tracked changes,
   and embedded media are not preserved in this foundation version.
-- HTML extraction preserves heading levels and lightweight table row structure.
+- HTML extraction preserves heading levels, table rows and body anchor destinations. Markdown exports carry links. Plain text uses their labels.
 
 ## `zw data`
 
@@ -208,12 +215,19 @@ Current format support:
 - Supported: `.csv`, `.tsv`, `.json`, `.xlsx`
 - XLSX support reads the first worksheet by default. Use `--sheet <name>` on
   inspect, analyze, clean, schema, or sample to select a worksheet by name.
+- JSON sampling preserves exact number text in identifiers and nested cells. Grouped quantities such as `1,000` are included in statistics. Analysis reports precision and range exclusions by column.
 - XLSX values are normalized to strings for this foundation version.
 - Blank headers become `column_<index>`, and duplicate headers gain numeric
   suffixes before JSON sample or schema output is generated.
 - Schema inference recognizes numbers, booleans, valid `YYYY-MM-DD` or
   `MM/DD/YYYY` dates, percentages, common currency values, strings, empty
   columns, and mixed columns. Source values are not normalized or rewritten.
+
+Use `--display-values` to select the formatted text in an XLSX worksheet.
+For example, `zw data clean orders.xlsx --sheet Orders --display-values --raw`
+writes a CSV stream with the workbook's displayed order identifiers. Add
+`--output orders.csv` to get a fingerprinted file-creation preview on stderr.
+The JSON result names the worksheet and its cell representation.
 
 ## `zw auto`
 
@@ -303,7 +317,8 @@ Safety:
 
 First-version behavior:
 
-- Uses local deterministic generation.
+- Uses local deterministic generation. An explicit path such as `./lesson.md` must resolve to a readable file. Output identifies the source.
+- `--count` is an upper bound. A quiz with fewer distinct prompts reports the shortfall. With `--format canvas-csv` the notice goes to stderr.
 - Does not call external AI services.
 
 ## `zw web`
@@ -325,7 +340,7 @@ Safety:
 
 ## Contract Guards
 
-The CLI keeps a command contract registry in `packages/cli/src/command-contracts.ts`.
+The CLI derives available action contracts and schema paths from domain declarations in `packages/cli/src/command-contracts.ts`. `packages/cli/src/command-catalog.ts` supplies the input limits, examples and options used for validation and discovery.
 Every registered command must keep action help available in both human and JSON
 forms. Every runnable JSON command except help must also register a versioned
 result schema, and the JSON contract gate validates both package and real CLI

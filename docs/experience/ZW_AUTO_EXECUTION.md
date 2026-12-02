@@ -97,3 +97,17 @@ The first shell execution version, if implemented later, should be narrow:
   silently re-read different content.
 - Human output explains blocked, ready, executed, and skipped steps.
 - Expected failures use structured ZaoWu errors and no raw stack traces.
+
+The run preview displays ordered, resolved steps and a copyable confirmation
+command when any step can run. The fingerprint includes the ordered step plans,
+including resolved message text and the association between output paths and
+content digests. After upgrading, preview again to obtain the new fingerprint.
+
+File-backed plans inspect ready write destinations before displaying them. A missing
+parent, occupied target, or duplicate physical path produces a step error before
+confirmation. Steps expose the resolved target, and execution checks the destination
+again before creating a file. The filesystem probe for ambiguous case or Unicode
+names only runs during confirmed execution.
+
+Workflow files accept UTF-8 and BOM-marked UTF-16. Malformed input returns
+`WORKFLOW_PARSE_FAILED` before any decoded step is shown or run.

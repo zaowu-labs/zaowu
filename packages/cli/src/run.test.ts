@@ -6,6 +6,7 @@ import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { getValue, parseArgs } from './args';
 import { COMMAND_CONTRACTS } from './command-contracts';
+import { formatActionHelp } from './root-help';
 import { ACTION_HELP } from './help-text';
 import { BOOLEAN_OPTIONS, COMMAND_OPTIONS, VALUE_OPTIONS } from './option-registry';
 import { DEFAULT_CONFIG_FILE_NAME, DOMAIN_DEFINITIONS, executeCli } from './run';
@@ -22,7 +23,10 @@ describe('action help / option registry consistency', () => {
       }
 
       const [domainName, action] = commandKey.split(':');
-      const helpText = ACTION_HELP[domainName]?.[action];
+      const helpText = formatActionHelp(
+        DOMAIN_DEFINITIONS.find((domain) => domain.name === domainName)!,
+        action
+      );
 
       expect(helpText, `missing ACTION_HELP for ${commandKey}`).toBeTruthy();
 
@@ -37,13 +41,7 @@ describe('action help / option registry consistency', () => {
         ).toBe(true);
       }
 
-      // Every supported option must be documented, except the universal
-      // --help/--version which the root help surface covers.
       for (const option of allowedSet) {
-        if (option === '--help' || option === '--version') {
-          continue;
-        }
-
         expect(
           documented.has(option),
           `${commandKey} supports ${option} but its help does not document it`

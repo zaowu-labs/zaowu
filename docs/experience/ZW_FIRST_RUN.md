@@ -111,3 +111,31 @@ side effects. The complete local gate and supported CI matrix pass.
 
 Workflow composition across domains and a more compact operation-plan view remain
 future work; they must preserve domain ownership and complete safety disclosures.
+
+## Immediate local result and recovery
+
+Root help gives a copyable local teaching command that works in an empty
+directory. A single insertion, deletion, substitution, or adjacent transposition
+in a domain or action may suggest its help command when there is exactly one
+match. Suggestions are informational. Explicit help queries reject trailing
+targets. Model request previews show input size and missing setup before asking
+the user to confirm. Show variable names only.
+
+## Read-only checks for CI
+
+`zw doctor`, `zw config validate`, `zw plugin validate`, `zw auto validate`,
+and `zw auto plan` accept `--strict`. Completed checks return exit code 1
+for reported warnings or failed checks, or for a blocked step in a plan.
+Doctor uses its overall status so optional tools keep their documented behavior.
+The report stays on stdout, including when a check fails. With `--json`, the
+boolean `strictPassed` records the decision. Errors that prevent a report from
+being produced still use stderr. Ordinary diagnostic invocations keep their
+existing exit codes.
+
+## Finding work by task and choosing an output format
+
+- From an empty directory, search the local help catalog with `zw help --search 抽样` or `zw help doc --search links`. Results identify exact commands, provide an example and link to action help. An empty result offers a shorter query. Search reads no project inputs, runs no commands and contacts no provider.
+- Action help returns its accepted options and an example in JSON. The CLI catalog owns each action's target limit, options and examples. Domain packages retain ownership of operation behavior, safety and result types. Existing public command names and result envelopes continue to work.
+- Execution uses an explicit output selection first. `--human` shows a readable report, `--json` produces one structured result and `--raw` delivers the command's exact payload. An explicit quiz format selects its export stream unless a human report or JSON envelope is requested. Otherwise, commands use the effective project/global `defaults.output`; the built-in default is human. Help and version work before setup. A broken preference file must not prevent an unrelated document read or block config diagnostics.
+- JSON errors retain their stable codes and stderr channel. Streaming, control-character escaping and strict diagnostics follow the effective output mode. Confirmations and fingerprints have the same meaning in every presentation.
+- Human sample output lets readers compare rows and spot missing cells. Wide or multiline records retain their values. Document extraction lists real headings, destinations and metadata. JSON and raw exports remain suitable for pipes.

@@ -449,6 +449,13 @@ const { COMMAND_CONTRACTS } = await import(
 
 assertSchemaFragmentsStayAligned();
 
+const search = runCliJson(['help', 'doc', '--search', 'links']);
+assertValid('help', search);
+assert(
+  search.matches[0]?.helpCommand === 'zw help doc extract',
+  'Scoped discovery should link to action help.'
+);
+
 for (const contract of COMMAND_CONTRACTS.filter((candidate) => candidate.id !== 'root.help')) {
   assert(
     typeof contract.schemaFile === 'string',

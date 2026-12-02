@@ -1,3 +1,4 @@
+import { diagnosticResult } from '../output.js';
 import {
   findConfigPathOrThrow,
   getResolvedConfigValue,
@@ -11,7 +12,7 @@ import {
   createContentOperationSubjects,
   createOperationPlan,
   formatLabeledList,
-  formatConfirmCommand,
+  formatConfirmation,
   formatOperationPlan,
   hasFlag,
   hashOperationContent,
@@ -74,7 +75,7 @@ export const handleConfigValidate: DomainActionHandler = async (_args, context) 
     formatLabeledList('Warnings', validation.warnings),
   ].join('\n');
 
-  return result(context, validation, human);
+  return diagnosticResult(context, validation, human, validation.status === 'ok');
 };
 
 export const handleConfigGet: DomainActionHandler = async (args, context) => {
@@ -99,8 +100,10 @@ export const handleConfigSet: DomainActionHandler = async (args, context) => {
   // calls must be structurally unable to drift apart.
   const setOptions = { cwd: context.cwd, global: isGlobal };
   let inputContent: string | null = null;
+  const preferenceReads: string[] = [];
   const preview = await setResolvedConfigValue(key, value, {
     ...setOptions,
+    onPreferenceRead: (file) => preferenceReads.push(file),
     onInput: (content) => {
       inputContent = content;
     },
@@ -115,7 +118,7 @@ export const handleConfigSet: DomainActionHandler = async (args, context) => {
       ...createContentOperationSubjects(preview.content),
       ...sourceSubjects(inputContent),
     ],
-    reads: [preview.filePath],
+    reads: [preview.filePath, ...preferenceReads],
     writes: [preview.filePath],
     notes: ['Config writes are previewed unless --yes is provided.'],
   });
@@ -146,7 +149,7 @@ export const handleConfigSet: DomainActionHandler = async (args, context) => {
       ? [
           '',
           'To apply exactly this change, run:',
-          `  ${formatConfirmCommand([
+          `  ${formatConfirmation(context.parsed, [
             'zw',
             'config',
             'set',
@@ -168,8 +171,10 @@ export const handleConfigSet: DomainActionHandler = async (args, context) => {
 export const handleConfigMigrate: DomainActionHandler = async (_args, context) => {
   const migrateOptions = { cwd: context.cwd };
   let inputContent: string | null = null;
+  const preferenceReads: string[] = [];
   const preview = await migrateResolvedConfig({
     ...migrateOptions,
+    onPreferenceRead: (file) => preferenceReads.push(file),
     onInput: (content) => {
       inputContent = content;
     },
@@ -182,7 +187,7 @@ export const handleConfigMigrate: DomainActionHandler = async (_args, context) =
       ...sourceSubjects(inputContent),
       ...(preview.changed ? createContentOperationSubjects(preview.content) : []),
     ],
-    reads: [preview.filePath],
+    reads: [preview.filePath, ...preferenceReads],
     writes: preview.changed ? [preview.filePath] : [],
     notes: ['Config migrations are previewed unless --yes is provided.'],
   });
@@ -214,7 +219,7 @@ export const handleConfigMigrate: DomainActionHandler = async (_args, context) =
       ? [
           '',
           'To apply exactly this migration, run:',
-          `  ${formatConfirmCommand(['zw', 'config', 'migrate', '--yes', '--plan-fingerprint', operationPlan.fingerprint])}`,
+          `  ${formatConfirmation(context.parsed, ['zw', 'config', 'migrate', '--yes', '--plan-fingerprint', operationPlan.fingerprint])}`,
         ]
       : []),
   ].join('\n');

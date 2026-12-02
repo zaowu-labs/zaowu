@@ -9,10 +9,13 @@ import {
   type DomainDefinition,
 } from '@zaowu-labs/core';
 
+type TeachingSource = { kind: 'topic' } | { kind: 'file'; path: string };
+
 export interface TeachPlanResult {
   schemaVersion: 1;
   status: 'ok';
   topic: string;
+  source: TeachingSource;
   outline: string[];
 }
 
@@ -20,7 +23,10 @@ export interface TeachQuizResult {
   schemaVersion: 1;
   status: 'ok';
   topic: string;
+  source: TeachingSource;
+  requestedCount: number;
   questionCount: number;
+  shortfallReason?: string;
   questions: string[];
   format?: string;
   content?: string;
@@ -49,7 +55,14 @@ export const TEACH_DOMAIN: DomainDefinition = {
   ],
 };
 
-const readTopicOrFile = async (input: string, cwd = process.cwd()): Promise<string> => {
+const looksLikeFile = (input: string): boolean =>
+  /^(?:\.{1,2}(?:[/\\]|$)|~[/\\]|[/\\]|[a-z]:[/\\])/i.test(input) ||
+  (!/\s/.test(input) && /\.(?:md|markdown|txt|csv|json|ya?ml|html?|pdf|docx)$/i.test(input));
+
+const readTopicOrFile = async (
+  input: string,
+  cwd = process.cwd()
+): Promise<{ content: string; source: TeachingSource }> => {
   if (!input.trim()) {
     throw new ZaoWuError({
       code: 'TEACH_INPUT_REQUIRED',
@@ -66,20 +79,28 @@ const readTopicOrFile = async (input: string, cwd = process.cwd()): Promise<stri
     fix: 'Choose a smaller text extract or a shorter topic.',
   });
   if (input.length > 1_000_000) throw tooLarge;
+  const literal = { content: input, source: { kind: 'topic' } as const };
+  if (/[\r\n]/.test(input)) return literal;
   const filePath = path.resolve(cwd, input);
-  try {
-    if (!(await stat(filePath)).isFile()) return input;
-  } catch (error) {
-    const code = (error as { code?: string }).code;
-    if (code === 'ENOENT' || code === 'ENOTDIR' || code === 'ENAMETOOLONG' || code === 'EINVAL')
-      return input;
-    throw new ZaoWuError({
+  const pathError = (why: string) =>
+    new ZaoWuError({
       code: 'TEACH_INPUT_READ_FAILED',
       message: 'Could not read teaching input.',
-      why: 'The input path exists but could not be inspected.',
-      fix: 'Check the path and file permissions, or supply a literal topic.',
+      why: filePath + ': ' + why,
+      fix: 'Choose a readable text file, check the path and permissions, or supply a lesson topic.',
     });
+  let info;
+  try {
+    info = await stat(filePath);
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === 'ENOENT' || code === 'ENOTDIR' || code === 'ENAMETOOLONG' || code === 'EINVAL') {
+      if (!looksLikeFile(input)) return literal;
+      throw pathError('The specified teaching file could not be found or the path is invalid.');
+    }
+    throw pathError('The file could not be inspected.');
   }
+  if (!info.isFile()) throw pathError('Expected a regular text file.');
   const bytes = await readBoundedFile(filePath, 1024 * 1024, {
     failed: {
       code: 'TEACH_INPUT_READ_FAILED',
@@ -89,17 +110,18 @@ const readTopicOrFile = async (input: string, cwd = process.cwd()): Promise<stri
     },
     tooLarge,
   });
-  return decodeTextBytes(bytes, {
+  const content = decodeTextBytes(bytes, {
     code: 'TEACH_INPUT_READ_FAILED',
     message: 'Could not decode teaching material.',
     why: 'The teaching file contains invalid text encoding or NUL characters.',
     fix: 'Export the material as UTF-8, or as UTF-16 with a byte-order mark.',
   });
+  return { content, source: { kind: 'file', path: filePath } };
 };
 
 const readTeachingMaterial = async (input: string, cwd?: string) => {
-  const content = await readTopicOrFile(input, cwd);
-  const scan = scanMarkdown(content.includes('\n') ? content : content.trim());
+  const { content, source } = await readTopicOrFile(input, cwd);
+  const scan = scanMarkdown(/[\r\n]/.test(content) ? content : content.trim());
   const heading = scan.headings[0];
   const fromHeading = heading && heading.line < (scan.firstProseLine ?? Infinity);
   const topic = fromHeading ? heading.title : scan.prose[0];
@@ -110,7 +132,12 @@ const readTeachingMaterial = async (input: string, cwd?: string) => {
       why: 'No heading or prose was found outside metadata and code blocks.',
       fix: 'Add a title or an explanatory sentence to the material.',
     });
-  return { topic, scan, sectionHeadings: fromHeading ? scan.headings.slice(1) : scan.headings };
+  return {
+    topic,
+    source,
+    scan,
+    sectionHeadings: fromHeading ? scan.headings.slice(1) : scan.headings,
+  };
 };
 
 const getSentences = (content: string): string[] =>
@@ -126,7 +153,7 @@ export const createTeachingPlan = async (
   input: string,
   options: { cwd?: string } = {}
 ): Promise<TeachPlanResult> => {
-  const { topic, sectionHeadings } = await readTeachingMaterial(input, options.cwd);
+  const { topic, source, sectionHeadings } = await readTeachingMaterial(input, options.cwd);
 
   // Build a richer outline when the content has discoverable section headings.
   const outline =
@@ -150,6 +177,7 @@ export const createTeachingPlan = async (
     schemaVersion: 1,
     status: 'ok',
     topic,
+    source,
     outline,
   };
 };
@@ -165,14 +193,14 @@ export const createTeachingQuiz = async (
       code: 'TEACH_INPUT_REQUIRED',
       message: 'Quiz count is out of range.',
       why: `Question count must be a whole number between 1 and ${MAX_QUIZ_COUNT}, but got ${rawCount}.`,
-      fix: 'Run `zw teach quiz --count 5 "your topic"` to generate 5 questions.',
+      fix: 'Run `zw teach quiz --count 5 "your topic"` to request up to 5 questions.',
     });
   }
 
   const count = rawCount;
-  const { topic, scan } = await readTeachingMaterial(input, options.cwd);
+  const { topic, source, scan } = await readTeachingMaterial(input, options.cwd);
   const material = scan.prose.length ? scan.prose : scan.headings.map((heading) => heading.title);
-  const sentences = getSentences(material.join('\n')).slice(0, count);
+  const sentences = [...new Set(getSentences(material.join('\n')))].slice(0, count);
   const questions =
     sentences.length > 0
       ? sentences.map(
@@ -194,7 +222,15 @@ export const createTeachingQuiz = async (
     schemaVersion: 1,
     status: 'ok',
     topic,
+    source,
+    requestedCount: count,
     questionCount: questions.length,
+    ...(questions.length < count
+      ? {
+          shortfallReason:
+            'The material provides too few distinct prompts. Add more sentences or section headings to a heading-only lesson.',
+        }
+      : {}),
     questions,
     format,
     content: format === 'canvas-csv' ? resultCsv : undefined,

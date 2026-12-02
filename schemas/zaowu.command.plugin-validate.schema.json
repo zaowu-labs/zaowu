@@ -6,6 +6,7 @@
   "additionalProperties": true,
   "required": ["schemaVersion", "status", "target", "warnings", "errors"],
   "properties": {
+    "strictPassed": { "type": "boolean" },
     "schemaVersion": {
       "const": 1
     },

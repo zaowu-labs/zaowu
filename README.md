@@ -6,12 +6,14 @@
 
 One CLI for development, documents, data, teaching, and controlled automation.
 
-[![Version](https://img.shields.io/badge/version-1.3.1-blue.svg)](package.json)
+[![Version](https://img.shields.io/badge/version-1.4.0-blue.svg)](package.json)
 [![CI](https://github.com/zaowu-labs/zaowu/actions/workflows/ci.yml/badge.svg)](https://github.com/zaowu-labs/zaowu/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0-green.svg)](LICENSE)
 [![Node.js](https://img.shields.io/badge/Node.js-20.19%2B-orange.svg)](package.json)
 
 </div>
+
+[中文上手指南](docs/GETTING_STARTED.zh-CN.md) · [Getting started](docs/GETTING_STARTED.md)
 
 ZaoWu brings repeated technical work under one entry point: `zw`. Review Git
 changes, extract document content, inspect tables, draft teaching material, and
@@ -31,7 +33,7 @@ On a Mac, see the [macOS setup and workflows](docs/MACOS.md) for Apple Silicon,
 Intel, Terminal PATH, and clipboard pipelines.
 
 ```bash
-npm install -g @zaowu-labs/cli@1.3.1
+npm install -g @zaowu-labs/cli@1.4.0
 zw --version
 zw doctor
 zw teach plan "Git staging"
@@ -45,7 +47,7 @@ outline and works before project setup. Run `zw --help` to see all domains.
 If npm reports `EALLOWREMOTE`, allow URL dependencies for this installation:
 
 ```bash
-npm install -g --allow-remote=all @zaowu-labs/cli@1.3.1
+npm install -g --allow-remote=all @zaowu-labs/cli@1.4.0
 ```
 
 The flag applies to that command only. See the
@@ -54,10 +56,20 @@ The flag applies to that command only. See the
 To try help without a global install:
 
 ```bash
-npx --package @zaowu-labs/cli@1.3.1 zw --help
+npx --package @zaowu-labs/cli@1.4.0 zw --help
 # With npm 12:
-npx --allow-remote=all --package @zaowu-labs/cli@1.3.1 zw --help
+npx --allow-remote=all --package @zaowu-labs/cli@1.4.0 zw --help
 ```
+
+Find a command by task in English or Chinese:
+
+```bash
+zw help --search 抽样
+zw help doc --search links
+```
+
+Each match includes an example and its action help. Use `--human` for a
+readable report or `--json` for a structured result in scripts.
 
 ### Set up a project
 
@@ -173,6 +185,21 @@ See [provider setup](docs/GETTING_STARTED.md#common-workflows) and the
 Commands use `zw <domain> <action> [target] [options]`. Discover an action with
 `zw help data schema` or `zw data schema -h`; `--json` gives structured output.
 See the [command catalog](docs/experience/COMMAND_CATALOG.md) for complete usage.
+
+### Try the development CLI
+
+The development CLI supports piping a document body directly into another tool
+and exporting formatted Excel identifiers. From a built checkout:
+
+```bash
+corepack pnpm --silent zw doc convert examples/docs/report.md --format text --raw
+corepack pnpm --silent zw data sample orders.xlsx --sheet Orders --display-values
+corepack pnpm --silent zw auto plan examples/workflows/message.yml --strict --json
+```
+
+`--strict` gives CI an exit status while preserving its diagnostic report.
+See the [workflow recipes](docs/WORKFLOWS.md) for file previews, pipelines,
+and worksheet examples.
 
 ## Safety and Current Limits
 

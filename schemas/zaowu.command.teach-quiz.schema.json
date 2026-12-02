@@ -31,6 +31,18 @@
     },
     "content": {
       "type": "string"
+    },
+    "source": {
+      "$ref": "https://schemas.zaowu.dev/zaowu.command.shared.schema.json#/$defs/teachingSource"
+    },
+    "requestedCount": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 20
+    },
+    "shortfallReason": {
+      "type": "string",
+      "minLength": 1
     }
   }
 }

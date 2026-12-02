@@ -6,6 +6,9 @@
   "additionalProperties": true,
   "required": ["schemaVersion", "status", "filePath", "numericColumns"],
   "properties": {
+    "cellMode": {
+      "enum": ["stored", "display"]
+    },
     "schemaVersion": {
       "const": 1
     },
@@ -51,6 +54,14 @@
           }
         }
       }
+    },
+    "precisionExcludedByColumn": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "description": "Counts excluded for loss of precision or numeric range. Omitted when empty. These cells also count toward nonNumericCount on reported columns."
     }
   }
 }
