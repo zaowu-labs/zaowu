@@ -1,13 +1,13 @@
 """Local CPython compatibility probe. Requires only Python 3.12, Git and a built zw."""
 import ast
 import json
-import os
 from pathlib import Path
 import subprocess
 import sysconfig
 from tempfile import TemporaryDirectory
 
-CLI = Path(__file__).resolve().parents[2] / "packages/cli/dist/index.js"
+from cli_runner import CLI, fixture_environment
+
 PACKAGES = ("asyncio", "concurrent", "email", "html", "json", "logging",
             "tomllib", "unittest", "urllib", "xml")
 
@@ -50,9 +50,7 @@ def fixtures(root):
 
 
 def check(root):
-    env = {k: v for k, v in os.environ.items() if not k.upper().startswith("GIT_")}
-    env.update(GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull,
-               HOME=str(root), USERPROFILE=str(root), XDG_CONFIG_HOME=str(root))
+    env = fixture_environment(root)
 
     def run(*argv):
         return subprocess.run(argv, cwd=root, env=env, check=True, capture_output=True,

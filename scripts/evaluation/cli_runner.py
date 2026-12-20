@@ -8,11 +8,17 @@ CLI = ROOT / "packages/cli/dist/index.js"
 TSC = ROOT / "node_modules/typescript/bin/tsc"
 
 
+def fixture_environment(folder):
+    env = {key: value for key, value in os.environ.items() if not key.upper().startswith("GIT_")}
+    env.update(GIT_NO_LAZY_FETCH="1", GIT_CONFIG_NOSYSTEM="1",
+               GIT_CONFIG_GLOBAL=str(ROOT / 'scripts' / 'fixture.gitconfig'),
+               HOME=str(folder), USERPROFILE=str(folder), XDG_CONFIG_HOME=str(folder))
+    return env
+
+
 def run(folder, *args, stdin=None, code=0, error_output=False, timeout=60):
     """Check exit code and both channels, even when Python assertions are disabled."""
-    env = {key: value for key, value in os.environ.items() if not key.upper().startswith("GIT_")}
-    env.update(GIT_NO_LAZY_FETCH="1", GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull,
-               HOME=str(folder), USERPROFILE=str(folder), XDG_CONFIG_HOME=str(folder))
+    env = fixture_environment(folder)
     result = subprocess.run(args, cwd=folder, env=env, input=stdin, capture_output=True, timeout=timeout)
     expected, extra = ((result.stderr, result.stdout) if error_output
                        else (result.stdout, result.stderr))

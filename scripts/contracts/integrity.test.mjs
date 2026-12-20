@@ -26,6 +26,21 @@ function command(cwd, args, preload) {
   return result;
 }
 
+test('read a real isolated Git configuration even with a broken user configuration', async () => {
+  await withWorkspace(async (root) => {
+    const config = process.env.GIT_CONFIG_GLOBAL;
+    assert(config && path.isAbsolute(config));
+    await writeFile(path.join(root, '.gitconfig'), '[invalid section\n');
+    const result = spawnSync('git', ['config', '--global', '--get', 'core.autocrlf'], {
+      cwd: root,
+      encoding: 'utf8',
+      env: { ...process.env, HOME: root, USERPROFILE: root },
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout.trim(), 'false');
+  });
+});
+
 test('isolate preferences and restore the environment after an early failure', async () => {
   const oldHome = homedir(),
     oldModel = process.env.OPENAI_MODEL;

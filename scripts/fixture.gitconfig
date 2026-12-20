@@ -1,0 +1,3 @@
+# Test repositories must use their own Git settings on every host.
+[core]
+    autocrlf = false

@@ -34,7 +34,7 @@ describe('dev sync safety with real local Git repositories', () => {
         '-c',
         'commit.gpgsign=false',
         '-c',
-        `core.hooksPath=${os.devNull}`,
+        `core.hooksPath=${path.join(root, 'disabled-hooks')}`,
         ...args,
       ],
       { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }
