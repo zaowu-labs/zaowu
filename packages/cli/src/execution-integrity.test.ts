@@ -1,3 +1,4 @@
+import { Readable } from 'node:stream';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -231,4 +232,130 @@ describe('working-directory and config confirmation integrity', () => {
       await rm(cwd, { recursive: true, force: true });
     }
   });
+});
+
+it.each(['commit', 'review'])(
+  'derives %s metadata and model input from one tracked patch',
+  async (action) => {
+    const fetch = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(Response.json({ response: 'fix: update b', done: true }));
+    const calls: string[] = [];
+    const commandRunner = (_cmd: string, args: readonly string[]) => {
+      calls.push(args.join(' '));
+      if (args.includes('--name-only')) return 'a.ts\0';
+      if (args.includes('--numstat')) return '1\t0\ta.ts\0';
+      const file = args.includes('--unified=3') ? 'a.ts' : 'b.ts';
+      return 'diff --git a/' + file + ' b/' + file + '\n@@ -0,0 +1 @@\n+hello\n';
+    };
+    const args = [
+      'dev',
+      action,
+      ...(action === 'review' ? ['--staged'] : []),
+      '--ai',
+      '--provider',
+      'ollama',
+      '--json',
+    ];
+    const result = await executeCli(args, { commandRunner });
+    expect(JSON.parse(result.stdout).summary).toMatchObject({
+      files: ['b.ts'],
+      additions: 1,
+      deletions: 0,
+    });
+    expect(calls).toHaveLength(1);
+    const empty = await executeCli([...args, '--yes'], { commandRunner: () => '' });
+    expect(JSON.parse(empty.stderr).error.code).toBe(
+      action === 'review' ? 'NO_CHANGES_TO_REVIEW' : 'NO_STAGED_CHANGES'
+    );
+    expect(fetch).not.toHaveBeenCalled();
+  }
+);
+
+it('refuses a different endpoint selected during stdin consumption', async () => {
+  const fetch = vi
+    .spyOn(globalThis, 'fetch')
+    .mockResolvedValue(Response.json({ done: true, response: 'unexpected' }));
+  const args = ['ai', 'ask', '--provider', 'ollama', '--stdin', '--json'];
+  const stdin = (change: boolean) =>
+    Readable.from(
+      (async function* () {
+        if (change) vi.stubEnv('OLLAMA_HOST', 'http://127.0.0.1:4552');
+        yield Buffer.from('same content');
+      })()
+    );
+  try {
+    vi.stubEnv('OLLAMA_HOST', 'http://127.0.0.1:4551');
+    const preview = JSON.parse((await executeCli(args, { stdin: stdin(false) })).stdout);
+    const result = await executeCli(
+      [...args, '--yes', '--plan-fingerprint', preview.operationPlan.fingerprint],
+      { stdin: stdin(true) }
+    );
+    expect(fetch).not.toHaveBeenCalled();
+    expect(JSON.parse(result.stderr).error.code).toBe('OPERATION_PLAN_MISMATCH');
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+
+it('normalizes the selected local model consistently', async () => {
+  const result = await executeCli([
+    'ai',
+    'ask',
+    'test',
+    '--provider',
+    'echo',
+    '--model',
+    '  demo  ',
+    '--json',
+  ]);
+  expect(JSON.parse(result.stdout).model).toBe('demo');
+});
+
+it('does not authorize fetching a body with a HEAD preview', async () => {
+  const fetch = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('unexpected request'));
+  const url = 'https://example.org/page';
+  const preview = JSON.parse((await executeCli(['web', 'inspect', url, '--json'])).stdout);
+  const result = await executeCli([
+    'web',
+    'fetch',
+    url,
+    '--yes',
+    '--plan-fingerprint',
+    preview.operationPlan.fingerprint,
+    '--json',
+  ]);
+  expect(JSON.parse(result.stderr).error.code).toBe('OPERATION_PLAN_MISMATCH');
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+it('rejects changes outside the model excerpt, including a renamed binary file', async () => {
+  const fetch = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('unexpected request'));
+  const args = ['dev', 'review', '--staged', '--ai', '--provider', 'ollama'];
+  const runner = (target: string) => () =>
+    [
+      'diff --git a/file.ts b/file.ts',
+      '@@ -0,0 +1,2 @@',
+      '+visible',
+      '+' + 'x'.repeat(DEV_AI_DIFF_CHARACTER_LIMIT),
+      'diff --git a/old.png b/' + target,
+      'similarity index 100%',
+      'rename from old.png',
+      'rename to ' + target,
+      'diff --git a/raw.bin b/raw.bin',
+      'Binary files a/raw.bin and b/raw.bin differ',
+      '',
+    ].join('\n');
+  const preview = JSON.parse(
+    (await executeCli([...args, '--json'], { commandRunner: runner('first.png') })).stdout
+  );
+  expect(preview.summary.files).toEqual(['file.ts', 'first.png', 'raw.bin']);
+  const human = await executeCli([...args, '--human'], { commandRunner: runner('first.png') });
+  expect(human.stdout).toContain('first.png');
+  const confirmed = await executeCli(
+    [...args, '--yes', '--plan-fingerprint', preview.operationPlan.fingerprint, '--json'],
+    { commandRunner: runner('other.png') }
+  );
+  expect(JSON.parse(confirmed.stderr).error.code).toBe('OPERATION_PLAN_MISMATCH');
+  expect(fetch).not.toHaveBeenCalled();
 });

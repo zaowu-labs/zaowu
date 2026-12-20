@@ -1,8 +1,12 @@
 /* global console */
-import { Buffer } from 'node:buffer';
+import {
+  XLSX,
+  createPdfFixture,
+  createRuledPdfFixture,
+  writeDocxFixture,
+} from './evaluation/formats.mjs';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -10,11 +14,6 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const cliEntry = path.join(root, 'packages', 'cli', 'dist', 'index.js');
 const scratch = mkdtempSync(path.join(tmpdir(), 'zaowu-rich-fixtures-'));
-const dataRequire = createRequire(path.join(root, 'packages', 'data', 'package.json'));
-const docRequire = createRequire(path.join(root, 'packages', 'doc', 'package.json'));
-const XLSX = dataRequire('xlsx');
-const JSZip = docRequire('jszip');
-
 const assert = (condition, message) => {
   if (!condition) {
     throw new Error(message);
@@ -29,86 +28,6 @@ const runJson = (args) =>
       stdio: ['ignore', 'pipe', 'pipe'],
     }).trim()
   );
-
-const escapeXml = (value) =>
-  value
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&apos;');
-
-const writeDocxFixture = async (filePath, text) => {
-  const zip = new JSZip();
-
-  zip.file(
-    '[Content_Types].xml',
-    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
-  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
-  <Default Extension="xml" ContentType="application/xml"/>
-  <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
-</Types>`
-  );
-  zip.folder('_rels')?.file(
-    '.rels',
-    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
-</Relationships>`
-  );
-  zip.folder('word')?.file(
-    'document.xml',
-    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
-  <w:body>
-    <w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Fixture Report</w:t></w:r></w:p>
-    <w:p>
-      <w:r>
-        <w:t>${escapeXml(text)}</w:t>
-      </w:r>
-    </w:p>
-  </w:body>
-</w:document>`
-  );
-
-  writeFileSync(filePath, await zip.generateAsync({ type: 'nodebuffer' }));
-};
-
-const escapePdfText = (value) => value.replace(/[\\()]/g, '\\$&');
-
-const createPdfFixture = (text) => {
-  const objects = [
-    '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n',
-    '2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n',
-    '3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>\nendobj\n',
-    '4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n',
-  ];
-  const stream = `BT\n/F1 18 Tf\n72 720 Td\n(${escapePdfText(text)}) Tj\nET`;
-
-  objects.push(
-    `5 0 obj\n<< /Length ${Buffer.byteLength(stream, 'ascii')} >>\nstream\n${stream}\nendstream\nendobj\n`
-  );
-
-  let output = '%PDF-1.4\n';
-  const offsets = [0];
-
-  for (const object of objects) {
-    offsets.push(Buffer.byteLength(output, 'ascii'));
-    output += object;
-  }
-
-  const xrefOffset = Buffer.byteLength(output, 'ascii');
-  output += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
-
-  for (const offset of offsets.slice(1)) {
-    output += `${String(offset).padStart(10, '0')} 00000 n \n`;
-  }
-
-  output += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF\n`;
-
-  return Buffer.from(output, 'ascii');
-};
 
 const writeXlsxFixture = (filePath) => {
   const workbook = XLSX.utils.book_new();
@@ -132,16 +51,60 @@ try {
   const docxPath = path.join(scratch, 'fixture.docx');
   const xlsxPath = path.join(scratch, 'sales.xlsx');
 
-  writeFileSync(pdfPath, createPdfFixture('ZaoWu PDF Fixture'));
+  writeFileSync(
+    pdfPath,
+    createPdfFixture('ZaoWu PDF Fixture\n-- 4 of 7 --\fDecision: retain both copies.')
+  );
   await writeDocxFixture(docxPath, 'ZaoWu DOCX Fixture');
   writeXlsxFixture(xlsxPath);
 
+  const grid = path.join(scratch, 'grid.pdf');
+  writeFileSync(grid, createRuledPdfFixture());
+  const tables = runJson(['doc', 'tables', grid]);
+  const table = tables.tables[0];
+  assert(
+    tables.tableCount === 1 &&
+      table.page === 2 &&
+      table.spans[0]?.rowSpan === 2 &&
+      table.rows[1].join('|') === '|7',
+    'Respect merged PDF labels and skip the cover.'
+  );
+  const direct = runJson([
+    'data',
+    'analyze',
+    grid,
+    '--table',
+    '1',
+    '--metric',
+    'value',
+    '--group-by',
+    'series',
+    '--fill-merged',
+    'series',
+    '--trace',
+  ]);
+  const cell = direct.trace.items[0]?.location;
+  assert(
+    direct.grouping.groups[0]?.average === 5 &&
+      cell?.page === 2 &&
+      cell.row === 4 &&
+      cell.column === 2,
+    'Locate the invalid number on the original PDF page.'
+  );
   const pdfSearch = runJson(['doc', 'search', pdfPath, 'fixture']);
   assert(
     pdfSearch.matches?.some((match) => match.text === 'ZaoWu PDF Fixture'),
     'PDF fixture should be searchable through the CLI.'
   );
 
+  const cited = runJson(['doc', 'summary', pdfPath, '--focus', 'decision']);
+  const where = runJson(['doc', 'search', pdfPath, 'decision', '--context', '1']);
+  assert(
+    cited.evidence?.[0]?.page === 2 &&
+      cited.evidence[0].line === where.matches?.[0]?.line &&
+      where.context?.some((e) => e.text === cited.summary && e.page === 2),
+    'PDF evidence and search must match the second page even with a false footer.'
+  );
   const docxSummary = runJson(['doc', 'summary', docxPath]);
   assert(
     docxSummary.summary === 'ZaoWu DOCX Fixture',

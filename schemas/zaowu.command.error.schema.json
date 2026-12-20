@@ -50,6 +50,7 @@
             "GIT_COMMAND_FAILED",
             "GIT_SYNC_DISCARD_CONFIRMATION_REQUIRED",
             "INTERNAL_ERROR",
+            "OUTPUT_WRITE_FAILED",
             "NO_CHANGES_TO_REVIEW",
             "NO_STAGED_CHANGES",
             "OPERATION_PLAN_MISMATCH",
@@ -97,6 +98,44 @@
         "exitCode": {
           "type": "integer",
           "minimum": 1
+        },
+        "receipts": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["index", "name", "action", "status", "detail"],
+            "properties": {
+              "index": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "name": {
+                "type": "string"
+              },
+              "action": {
+                "enum": ["message", "shell", "writeFile", "unsupported"]
+              },
+              "status": {
+                "enum": ["executed", "failed", "not-run", "blocked", "skipped"]
+              },
+              "detail": {
+                "type": "string"
+              },
+              "targetPath": {
+                "type": "string"
+              },
+              "contentSha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "contentLength": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
         }
       }
     }

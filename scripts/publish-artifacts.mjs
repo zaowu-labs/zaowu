@@ -4,14 +4,36 @@ import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 
+// A package can have a working root while a lazy domain import is missing.
+// Check every conditional target, including its type declarations.
+function exportTargets(value) {
+  if (typeof value === 'string') return [value];
+  return Object.values(value ?? {}).flatMap(exportTargets);
+}
+
 export const assertPublishablePackage = (manifest, entries, expected) => {
   assert.equal(manifest.name, expected.name, 'Tarball package name must match its workspace.');
   assert.equal(manifest.version, expected.version, 'Tarball version must match the release.');
   assert.notEqual(manifest.private, true, 'Private packages must never be published.');
-  const required = ['package.json', 'README.md', 'dist/index.js', 'dist/index.d.ts'];
+  for (const key of ['main', 'types', 'bin', 'exports', 'files']) {
+    if (expected[key] !== undefined) {
+      assert.deepEqual(manifest[key], expected[key], `Tarball ${key} must match its workspace.`);
+    }
+  }
+  const required = new Set([
+    'package.json',
+    'README.md',
+    'dist/index.js',
+    'dist/index.d.ts',
+    ...exportTargets(manifest.exports),
+    ...[manifest.main, manifest.types].filter(Boolean),
+    // These workspaces publish the dist directory plus literal asset paths.
+    ...(manifest.files ?? []).filter((entry) => entry !== 'dist'),
+  ]);
   const bins =
     typeof manifest.bin === 'string' ? [manifest.bin] : Object.values(manifest.bin ?? {});
-  for (const entry of [...required, ...bins]) {
+  for (const bin of bins) required.add(bin);
+  for (const entry of required) {
     assert(
       entries.includes(`package/${entry.replace(/^\.\//, '')}`),
       `Tarball is missing ${entry}. Build before publishing.`

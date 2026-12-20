@@ -3,7 +3,13 @@ import type { OperationPlan } from '@zaowu-labs/core';
 export type DevCommandRunner = (
   command: string,
   args: readonly string[],
-  options?: { cwd?: string; env?: NodeJS.ProcessEnv; timeout?: number }
+  options?: {
+    cwd?: string;
+    env?: NodeJS.ProcessEnv;
+    timeout?: number;
+    input?: string;
+    maxBuffer?: number;
+  }
 ) => string;
 
 export const DEV_CHANGE_CATEGORIES = [
@@ -35,6 +41,9 @@ export interface DevCommitSuggestion {
 }
 
 export interface DevReviewFinding {
+  /** Present only when a local rule matches several lines in one hunk. */
+  lineEvidence?: { total: number; lines: number[]; omitted: number };
+  ruleId?: 'boundary' | 'logic' | 'fallback' | 'await' | 'equality' | 'threshold' | 'direction';
   origin?: 'ai' | 'echo';
   severity: 'info' | 'warning';
   priority: 'low' | 'medium' | 'high';
@@ -110,6 +119,7 @@ export interface DevDiffHunk {
 }
 
 export interface DevReviewResult {
+  impact?: import('./impact.js').ReviewImpact;
   method?: DevAnalysisMethod;
   schemaVersion: 1;
   status: 'ok';
@@ -118,6 +128,16 @@ export interface DevReviewResult {
   diffHunks: DevDiffHunk[];
   findings: DevReviewFinding[];
   recommendedChecks: string[];
+}
+export interface ReviewRange {
+  baseRef: string;
+  baseCommit: string;
+  mergeBase: string;
+  headCommit: string;
+}
+export interface BranchReviewResult extends Omit<DevReviewResult, 'source'> {
+  source: 'branch';
+  range: ReviewRange;
 }
 export type DevReviewMode = 'auto' | 'staged' | 'worktree';
 

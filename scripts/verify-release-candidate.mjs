@@ -14,7 +14,7 @@ const fail = (message) => {
 
 const rootPackage = await readJson('package.json');
 const expectedTag = `v${rootPackage.version}`;
-const releaseTag = process.env.RELEASE_TAG?.trim();
+const releaseTag = process.env.RELEASE_TAG?.trim() ?? '';
 
 if (!releaseTag) fail('RELEASE_TAG is required (for example v1.1.0).');
 if (releaseTag !== expectedTag) {

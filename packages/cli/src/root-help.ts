@@ -1,5 +1,5 @@
 import { COMMON_HELP } from './option-registry.js';
-import { commandGuide } from './help-discovery.js';
+import { commandExamples } from './help-discovery.js';
 import type { DomainDefinition } from '@zaowu-labs/core';
 import { DOMAIN_DEFINITIONS } from './domains.js';
 import { ACTION_HELP } from './help-text.js';
@@ -109,9 +109,9 @@ export const formatActionHelp = (domain: DomainDefinition, action: string): stri
   const entry = domain.commands.find((command) => command.name === action);
   if (entry?.status === 'planned')
     return 'zw ' + domain.name + ' ' + action + ' (planned)\n' + entry.summary;
-  const guide = commandGuide(domain.name + ':' + action);
   const text = ACTION_HELP[domain.name][action];
-  return text.includes('\nExamples:\n') ? text : text + '\n\nExamples:\n  ' + guide.example;
+  if (text.includes('\nExamples:\n')) return text;
+  return text + '\n\nExamples:\n  ' + commandExamples(domain.name + ':' + action).join('\n  ');
 };
 
 export const formatInitHelp = (): string => `ZaoWu Init

@@ -1,9 +1,13 @@
+import { jsonLines } from '../jsonl-output.js';
+import { writeSearch } from '../search-output.js';
 import { createResult } from '../output.js';
 import {
   convertDocument,
   extractDocument,
   outlineDocument,
-  searchDocument,
+  prepareDocumentSearch,
+  scanDocument,
+  type ReadingOrder,
   summarizeDocument,
 } from '@zaowu-labs/doc';
 import {
@@ -27,17 +31,36 @@ import {
 
 export const handleDocSummary: DomainActionHandler = async (args, context) => {
   const target = resolveFileTarget(context, requireTarget(args, 'zw doc summary'));
-  const summary = await summarizeDocument(target);
+  const summary = await summarizeDocument(target, {
+    focus: getValue(context.parsed, '--focus'),
+    wholeWord: hasFlag(context.parsed, '--whole-word'),
+    points: Number(getValue(context.parsed, '--points') ?? 3),
+  });
   const human = [
     'ZaoWu Doc Summary',
     '',
     `File: ${summary.filePath}`,
     `Title: ${summary.title}`,
-    'Method: local extractive heuristic (first three prose lines)',
+    'Method: local extractive summary (extracted line numbers)',
+    ...(summary.focus ? ['Focus: ' + summary.focus] : []),
+    ...(summary.wholeWord ? ['Match: whole word'] : []),
     `Lines: ${summary.lineCount}`,
     `Words: ${summary.wordCount}`,
     '',
-    summary.summary,
+    ...(summary.evidence?.length
+      ? summary.evidence.map(
+          (e) =>
+            '[' +
+            (e.page ? 'p.' + e.page + ' · ' : '') +
+            'L' +
+            e.line +
+            (e.endLine ? '–' + e.endLine : '') +
+            (e.section ? ' · ' + e.section : '') +
+            '] ' +
+            e.text +
+            (e.partial ? ' … (partial excerpt)' : '')
+        )
+      : [summary.summary]),
   ].join('\n');
 
   return result(context, summary, human);
@@ -99,21 +122,15 @@ export const handleDocSearch: DomainActionHandler = async (args, context) => {
     });
   }
 
-  const searched = await searchDocument(target, keyword);
-  const human = [
-    'ZaoWu Doc Search',
-    '',
-    `File: ${searched.filePath}`,
-    `Keyword: ${searched.keyword}`,
-    `Matches: ${searched.matches.length}`,
-    '',
-    ...(searched.matches.length
-      ? []
-      : ['No matching lines. Try a shorter keyword or use zw doc outline to browse headings.']),
-    ...searched.matches.map((match) => `${match.line}: ${match.text}`),
-  ].join('\n');
-
-  return result(context, searched, human);
+  const radius = getValue(context.parsed, '--context');
+  const options = {
+    context: radius ? Number(radius) : undefined,
+    joinLines: hasFlag(context.parsed, '--join-lines'),
+    wholeWord: hasFlag(context.parsed, '--whole-word'),
+  };
+  const records = await prepareDocumentSearch(target, keyword, options);
+  if (hasFlag(context.parsed, '--jsonl')) return jsonLines(context, 'doc search', records);
+  return writeSearch(context, records);
 };
 
 export const handleDocConvert: DomainActionHandler = async (args, context) => {
@@ -192,4 +209,85 @@ export const handleDocConvert: DomainActionHandler = async (args, context) => {
 
   if (raw) return createResult(0, '', human);
   return result(context, withOperationPlan(converted, operationPlan), human);
+};
+
+export const handleDocScan: DomainActionHandler = async (args, context) => {
+  const target = resolveFileTarget(context, requireTarget(args, 'zw doc scan'));
+  const pages = getValue(context.parsed, '--pages');
+  const layout = getValue(context.parsed, '--layout') as ReadingOrder | undefined;
+  const focus = getValue(context.parsed, '--focus');
+  const raw = hasFlag(context.parsed, '--raw');
+  if (raw && focus !== undefined)
+    throw new ZaoWuError({
+      code: 'OPTION_VALUE_INVALID',
+      message: 'Raw scan text cannot include focused excerpts.',
+      why: '--raw returns all recognized lines.',
+      fix: 'Use --json for both text and evidence, or omit --focus.',
+    });
+  const scan = await scanDocument(target, {
+    pages,
+    layout,
+    focus,
+    yes: context.yes,
+    expectedFingerprint: context.expectedPlanFingerprint,
+    signal: context.signal,
+  });
+  const heading = [
+    'ZaoWu Doc Scan',
+    '',
+    'File: ' + target,
+    'Engine: Apple Vision (local macOS, requires Swift)',
+    'Pages: ' + scan.requestedPages + ' · layout: ' + scan.layout,
+  ];
+  if (scan.status === 'preview') {
+    const command = formatConfirmation(context.parsed, [
+      'zw',
+      'doc',
+      'scan',
+      ...(raw ? ['--raw'] : []),
+      ...(pages ? ['--pages', pages] : []),
+      ...(layout ? ['--layout', layout] : []),
+      ...(focus ? ['--focus', focus] : []),
+      '--yes',
+      '--plan-fingerprint',
+      scan.operationPlan.fingerprint,
+      '--',
+      target,
+    ]);
+    const preview = [
+      ...heading,
+      '',
+      'No recognition has run.',
+      formatOperationPlan(scan.operationPlan),
+      '',
+      'Run local OCR with:',
+      '  ' + command,
+    ].join('\n');
+    return raw ? createResult(0, '', preview) : result(context, scan, preview);
+  }
+  if (raw)
+    return rawResult(scan.pages.map((p) => p.lines.map((l) => l.text).join('\n')).join('\n\f\n'));
+  return result(context, scan, () =>
+    [
+      ...heading,
+      '',
+      'Verify recognized text against the source. ? marks confidence below 0.7.',
+      ...scan.pages.flatMap((p) => [
+        '',
+        'Page ' + p.page + ' / ' + scan.totalPages + ' · ' + p.order,
+        ...(p.lines.length
+          ? p.lines.map((l) => `${l.confidence < 0.7 ? '?' : ' '} L${l.line} ${l.text}`)
+          : ['No text recognized on this page.']),
+      ]),
+      ...(focus
+        ? [
+            '',
+            'Focus: ' + focus,
+            ...(scan.evidence.length
+              ? scan.evidence.map((e) => `[p.${e.page} L${e.line}] ${e.text}`)
+              : ['No matching excerpts.']),
+          ]
+        : []),
+    ].join('\n')
+  );
 };

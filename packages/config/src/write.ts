@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { link, lstat, mkdir, open, rename, unlink } from 'node:fs/promises';
+import { link, lstat, mkdir, open, realpath, rename, unlink } from 'node:fs/promises';
 import path from 'node:path';
 import { readBoundedFile, ZaoWuError } from '@zaowu-labs/core';
 
@@ -9,12 +9,48 @@ const changedConfig = (): ZaoWuError =>
   new ZaoWuError({
     code: 'OPERATION_PLAN_MISMATCH',
     message: 'Config changed after plan verification.',
-    why: 'The configuration no longer matches the content authorized by the operation plan. The existing file was preserved.',
+    why: 'The configuration path or content no longer matches the state authorized by the operation plan. The existing file was preserved.',
     fix: 'Run the preview again, review the current content, and confirm its new fingerprint.',
   });
 
+export interface ConfigTarget {
+  path: string;
+  physicalPath: string;
+}
+
+// A global configuration may not have a parent directory yet. Resolve the
+// longest existing ancestor without creating anything during preview.
+const physicalPath = async (file: string): Promise<string> => {
+  let parent = path.dirname(file);
+  for (;;) {
+    try {
+      return path.join(await realpath(parent), path.relative(parent, file));
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT' || parent === path.dirname(parent))
+        throw writeFailed(file);
+      parent = path.dirname(parent);
+    }
+  }
+};
+export const configTarget = async (
+  file: string,
+  options: ConfigWriteOptions
+): Promise<ConfigTarget> => {
+  const target = Object.freeze({
+    path: path.resolve(file),
+    physicalPath: await physicalPath(path.resolve(file)),
+  });
+  const expected = options.expectedTarget;
+  if (expected && (target.path !== expected.path || target.physicalPath !== expected.physicalPath))
+    throw changedConfig();
+  options.onTarget?.(target);
+  return target;
+};
+
 export interface ConfigWriteOptions {
   cwd?: string;
+  expectedTarget?: ConfigTarget;
+  onTarget?: (target: ConfigTarget) => void;
   yes?: boolean;
   expectedContent?: string;
   expectedInputContent?: string | null;
@@ -23,6 +59,41 @@ export interface ConfigWriteOptions {
   /** Capture the exact source used to prepare a confirmation plan. */
   onInput?: (content: string | null) => void;
 }
+
+/**
+ * Collect the exact inputs to one edit. Keep the original and proposed bytes
+ * private to this invocation, and re-run discovery with both identities pinned.
+ */
+export const prepareConfigWrite = async <T extends { content: string; filePath: string }>(
+  run: (options: ConfigWriteOptions) => Promise<T>
+) => {
+  const preferenceReads: string[] = [];
+  let target: ConfigTarget | undefined;
+  let original: string | null | undefined;
+  const preview = await run({
+    onTarget: (value) => {
+      target = value;
+    },
+    onInput: (value) => {
+      original = value;
+    },
+    onPreferenceRead: (file) => preferenceReads.push(file),
+  });
+  if (!target || original === undefined || path.resolve(preview.filePath) !== target.path)
+    throw changedConfig();
+  const expected = {
+    expectedContent: preview.content,
+    expectedInputContent: original,
+    expectedTarget: target,
+  };
+  return {
+    preview,
+    preferenceReads,
+    inputContent: original,
+    physicalPath: target.physicalPath,
+    confirm: () => run({ ...expected, yes: true }),
+  };
+};
 
 export const assertExpectedConfigContent = (
   content: string | null,
@@ -43,14 +114,17 @@ const writeFailed = (filePath: string): ZaoWuError =>
 export const replaceConfigFile = async (
   filePath: string,
   content: string,
-  original: string | null
+  original: string | null,
+  target?: ConfigTarget
 ): Promise<void> => {
+  if (target) filePath = target.physicalPath;
   const temporary = path.join(
     path.dirname(filePath),
     `.${path.basename(filePath)}.${randomUUID()}.tmp`
   );
   let created = false;
   const assertCurrent = async () => {
+    if (target && (await physicalPath(target.path)) !== filePath) throw changedConfig();
     try {
       const info = await lstat(filePath);
       if (!info.isFile() || info.isSymbolicLink()) throw writeFailed(filePath);

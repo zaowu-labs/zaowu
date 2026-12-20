@@ -78,7 +78,13 @@ export const prepareDevAiReview = (diffText: string) => {
   const visibleDiff = diffText.slice(0, cutoff);
   const patch = parseGitPatch(visibleDiff);
   const hunks = patch.hunks.map(
-    ({ addedLineNumbers: _lineNumbers, addedText: _text, shownNewLines, ...hunk }) => ({
+    ({
+      edits: _edits,
+      addedLineNumbers: _lineNumbers,
+      addedText: _text,
+      shownNewLines,
+      ...hunk
+    }) => ({
       ...hunk,
       endLine: Math.min(hunk.endLine, hunk.startLine + shownNewLines - 1),
     })

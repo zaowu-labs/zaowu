@@ -31,6 +31,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          fetch-depth: ${{ matrix.os == 'ubuntu-latest' && matrix.node-version == '24.x' && '0' || '1' }}
 
       - name: Setup Node.js
         uses: actions/setup-node@v7
@@ -49,8 +51,22 @@ jobs:
       - name: Build
         run: corepack pnpm build
 
+      - name: Check installation and guides in native Safari
+        if: >-
+          matrix.os == 'macos-latest' && matrix.node-version == '24.x' &&
+          github.repository == 'zaowu-labs/zaowu' &&
+          (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
+        timeout-minutes: 4
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HOST_KIND: ${{ runner.environment }}
+        run: python3 -B scripts/verify-safari.py
+
       - name: Typecheck tests
         run: corepack pnpm typecheck:test
+
+      - name: Typecheck evaluation and verification scripts
+        run: corepack pnpm typecheck:scripts
 
       - name: Check source structure
         run: corepack pnpm verify:structure
@@ -63,6 +79,46 @@ jobs:
 
       - name: Check rich fixtures
         run: corepack pnpm verify:fixtures
+
+      - name: Evaluate local tasks
+        run: corepack pnpm eval:tasks
+
+      - name: Verify the calibration review, PDF citations and measurement logs
+        run: corepack pnpm eval:workflows
+
+      - name: Evaluate local caller changes, scan evidence and numeric accuracy
+        run: corepack pnpm eval:local
+
+      - name: Compare caller diagnostics and trend calculations with tsc and Python fractions
+        if: matrix.os == 'ubuntu-latest' && matrix.node-version == '24.x'
+        run: python3 -B scripts/evaluation/decision_check.py --stress
+
+      - name: Check compound guards and Unicode edit positions against independent examples
+        if: matrix.os == 'ubuntu-latest' && matrix.node-version == '24.x'
+        run: python3 -B -S scripts/evaluation/difference_check.py
+
+      - name: Compare typed JSON keys and nested values with an independent reader
+        if: matrix.os == 'ubuntu-latest' && matrix.node-version == '24.x'
+        run: python3 -B -S scripts/evaluation/json_types_check.py --stress
+
+      - name: Check forwarded arguments against CPython
+        if: matrix.os == 'ubuntu-latest' && matrix.node-version == '24.x'
+        run: python3 -B scripts/evaluation/forwarding_check.py
+
+      - name: Compare public package changes with downstream TypeScript builds
+        if: matrix.os == 'ubuntu-latest' && matrix.node-version == '24.x'
+        run: |
+          python3 -B -S scripts/evaluation/public_api_check.py --stress
+          python3 -B -S scripts/evaluation/public_types_check.py
+          python3 -B -S scripts/evaluation/public_shapes_check.py
+
+      - name: Verify weighted means and weight shares with exact rational arithmetic
+        if: matrix.os == 'ubuntu-latest' && matrix.node-version == '24.x'
+        run: python3 -B scripts/evaluation/weighted_check.py --stress
+
+      - name: Replay historical tasks
+        if: matrix.os == 'ubuntu-latest' && matrix.node-version == '24.x'
+        run: corepack pnpm eval:tasks --history
 
       - name: Check JSON contracts
         run: corepack pnpm verify:json-contracts

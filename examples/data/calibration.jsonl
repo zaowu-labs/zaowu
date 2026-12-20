@@ -1,0 +1,4 @@
+{"rig":"A","run":"001","elapsed":1.20e-3}
+{"rig":"B","run":"001","elapsed":0.00125}
+{"rig":"A","run":"002","elapsed":0.0014}
+{"rig":"B","run":"002","elapsed":"pending"}

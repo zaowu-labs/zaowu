@@ -113,7 +113,7 @@ describe('complete JSON model answers', () => {
     expect(response.usage?.totalTokens).toBeUndefined();
     if (usage.input_tokens === 1.5) expect(response.usage).toBeNull();
   });
-  it.each([
+  it.each<['openai' | 'anthropic' | 'ollama', string]>([
     [
       'openai',
       'data: {"type":"response.output_text.delta","delta":"partial"}\n\ndata: {"type":"response.completed","response":{"status":"completed","error":{"message":"private"}}}\n\n',

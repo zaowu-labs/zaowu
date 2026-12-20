@@ -20,3 +20,19 @@ export const escapeJSONControls = (json: string): string =>
     // whitespace outside strings, including pretty-printed JSON newlines.
     return code < 127 ? character : `\\u${code.toString(16).padStart(4, '0')}`;
   });
+
+// Quote one original value, before building the report. Non-ASCII spaces
+// can render exactly like ASCII space. A literal backslash must remain
+// distinguishable from a Unicode escape. JSON output keeps source values.
+const invisible =
+  /[\u034f\u007f-\u00a0\u00ad\u061c\u1680\u180e\u2000-\u200f\u2028-\u202f\u205f-\u206f\u3000\ufeff]/g;
+/** Apply only to serialized JSON literals or their displayed prefixes. */
+export const displayJsonLiteral = (text: string) =>
+  text.replace(invisible, (ch) => '\\u' + ch.charCodeAt(0).toString(16).padStart(4, '0'));
+
+export const quoteText = (value: string) => displayJsonLiteral(JSON.stringify(value));
+
+export const displayText = (value: string): string =>
+  !value || value.trim() !== value || /["\\\p{Cc}]/u.test(value) || value.search(invisible) >= 0
+    ? quoteText(value)
+    : value;

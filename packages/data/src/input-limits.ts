@@ -1,6 +1,6 @@
-import JSZip from 'jszip';
 import { decodeTextBytes, readBoundedFile, ZaoWuError } from '@zaowu-labs/core';
 
+export const MAX_DATA_BYTES = 20 * 1024 * 1024;
 export const MAX_DATA_ROWS = 250_000;
 export const MAX_DATA_COLUMNS = 1_024;
 const MAX_DATA_CELLS = 2_000_000;
@@ -13,13 +13,17 @@ export const dataTooLarge = (): ZaoWuError =>
     fix: 'Split the dataset, remove unused rows/columns, or export a smaller CSV file.',
   });
 
-export const assertTableSize = (rows: number, columns: number): void => {
-  if (rows > MAX_DATA_ROWS || columns > MAX_DATA_COLUMNS || (rows + 1) * columns > MAX_DATA_CELLS)
+export const assertTableSize = (rows: number, columns: number, headerRows = 1): void => {
+  if (
+    rows > MAX_DATA_ROWS ||
+    columns > MAX_DATA_COLUMNS ||
+    (rows + headerRows) * columns > MAX_DATA_CELLS
+  )
     throw dataTooLarge();
 };
 
 export const readDataFile = (filePath: string): Promise<Buffer> =>
-  readBoundedFile(filePath, 20 * 1024 * 1024, {
+  readBoundedFile(filePath, MAX_DATA_BYTES, {
     failed: {
       code: 'DATA_READ_FAILED',
       message: 'Could not read data file.',
@@ -31,10 +35,12 @@ export const readDataFile = (filePath: string): Promise<Buffer> =>
 
 export const readDataText = async (
   filePath: string,
-  format: 'csv' | 'tsv' | 'json'
+  format: import('./pipe.js').PipeFormat
 ): Promise<string> => {
-  const bytes = await readDataFile(filePath);
-  if (format !== 'json') {
+  return decodeDataBytes(await readDataFile(filePath), format);
+};
+export const decodeDataBytes = (bytes: Buffer, format: import('./pipe.js').PipeFormat): string => {
+  if (format !== 'json' && format !== 'jsonl') {
     return decodeTextBytes(bytes, {
       code: 'DATA_READ_FAILED',
       message: 'Could not decode delimited table text.',
@@ -49,31 +55,7 @@ export const readDataText = async (
       code: 'DATA_READ_FAILED',
       message: 'Table text is not valid UTF-8.',
       why: 'Replacing undecodable bytes would silently change cell content.',
-      fix: 'Export CSV/TSV/JSON as UTF-8, or use an XLSX workbook.',
-    });
-  }
-};
-
-/** Inflate sequentially under an actual-byte budget before handing ZIP to SheetJS. */
-export const assertWorkbookSize = async (buffer: Buffer): Promise<void> => {
-  const zip = await JSZip.loadAsync(buffer);
-  const entries = Object.values(zip.files);
-  if (entries.length > 2_000) throw dataTooLarge();
-  let total = 0;
-  for (const entry of entries) {
-    if (entry.dir) continue;
-    await new Promise<void>((resolve, reject) => {
-      const stream = entry.nodeStream('nodebuffer');
-      stream.on('data', (chunk: Buffer) => {
-        total += chunk.length;
-        if (total > 64 * 1024 * 1024) {
-          stream.pause();
-          reject(dataTooLarge());
-        }
-      });
-      stream.on('error', reject);
-      stream.on('end', resolve);
-      stream.resume();
+      fix: 'Export JSON and JSON Lines as UTF-8, or use an XLSX workbook.',
     });
   }
 };

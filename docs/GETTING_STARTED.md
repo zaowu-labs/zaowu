@@ -2,6 +2,8 @@
 
 This guide starts with the published CLI. Repository development instructions are provided separately below.
 
+Upgrading from 1.x? [Refresh saved previews and update TypeScript integrations](UPGRADING_2.md).
+
 ## Requirements
 
 - Node.js 20.19.0 or newer
@@ -18,7 +20,7 @@ Run `zw help --search sample` or `zw help doc --search links` to find a command,
 ## Install
 
 ```bash
-npm install -g @zaowu-labs/cli@1.4.0
+npm install -g @zaowu-labs/cli@2.0.0
 zw --version
 zw doctor
 ```
@@ -26,7 +28,7 @@ zw doctor
 To try the CLI without installing globally:
 
 ```bash
-npx --package @zaowu-labs/cli@1.4.0 zw --help
+npx --package @zaowu-labs/cli@2.0.0 zw --help
 ```
 
 ### npm 12: `EALLOWREMOTE`
@@ -38,7 +40,7 @@ SheetJS 0.20.3, pinned to its official distribution:
 If installation reports `EALLOWREMOTE`, allow URL dependencies for that command:
 
 ```bash
-npm install -g --allow-remote=all @zaowu-labs/cli@1.4.0
+npm install -g --allow-remote=all @zaowu-labs/cli@2.0.0
 zw --version
 zw doctor --json
 ```
@@ -46,7 +48,7 @@ zw doctor --json
 For a single invocation:
 
 ```bash
-npx --allow-remote=all --package @zaowu-labs/cli@1.4.0 zw --help
+npx --allow-remote=all --package @zaowu-labs/cli@2.0.0 zw --help
 ```
 
 `--allow-remote=all` permits URL dependencies for that command, without changing
@@ -167,8 +169,9 @@ zw doc search zaowu-demo.md Tasks
 
 For a TextEdit plain-text export, use `.txt`. UTF-8 and UTF-16 with a
 byte-order mark are supported. `zw doc outline` lists Markdown headings outside
-code blocks. `zw doc summary` uses the first three prose lines outside headings,
-frontmatter, and code blocks.
+code blocks. In a development checkout, `zw doc summary` ranks local passages and
+cites extracted line numbers. Try `zw doc summary report.md --focus budget --points 2`,
+then `zw doc search report.md budget --context 2` to inspect nearby text.
 
 Work with CSV, TSV, or XLSX data. XLSX reads the first worksheet by default and
 supports `--sheet <name>` when a workbook has multiple sheets:
@@ -287,6 +290,21 @@ saving was requested. A failed save after generation does not retry the provider
 For an offline demonstration, use `--provider echo`. Human terminal output shows
 control characters visibly; JSON and saved answers keep the original text.
 
+## Analyze a document table locally
+
+Inspect `zw doc tables notes.docx` first. To export one table, select its number.
+If the header row contains a unique `series` column with merged group labels,
+you can repeat just those labels. Keep measures unfilled.
+
+```sh
+zw doc tables notes.docx --table 1 --raw --fill-merged series | \
+  zw data analyze --stdin --metric value --group-by series --trace
+```
+
+An invalid number is excluded from the mean. Inspect the indicated CSV lines
+or pass the original Excel file to `zw data analyze` to get worksheet rows and cell addresses for individual fields.
+See the [local workflows](WORKFLOWS.md) for an example and a CI review check.
+
 ## Repository development
 
 The workspace pins pnpm `10.34.9` through Corepack. Check `corepack --version`
@@ -382,3 +400,201 @@ Use `.json`, `.yml`, or `.yaml` workflow files for `zw auto`.
   Echo. `--provider` explicitly overrides provider preferences. Without a project
   config, AI commands can still use an optional global preference; doctor checks
   that same provider.
+
+## Check for missing or disabled tests
+
+Run `zw dev review --staged --strict` with the implementation and test staged together. Changing code in `packages/<name>/src` while only deleting or commenting out its assertions leaves a `Tests not detected` warning. A test elsewhere can still leave `Package tests not detected` for the affected package. For `Disabled test marker added`, inspect the reported JS/TS lines for `test.skip` or `it.todo` and run the relevant tests.
+
+## Check local Python callers
+
+Run `zw dev review --worktree --impact --strict`. A change from `def score(n, weight=1)` to `def score(n, *, weight=1)` breaks `score(12, 3)`. Check the reported file and line, try `score(12, weight=3)` and rerun. The parser reads tracked source locally. It never imports the project. Use the project's own tests for decorators, dynamic attributes, parameter unpacking and runtime search paths.
+
+For `def report(path, *rows, unit)`, the call `report(path, *rows)` always misses the required keyword. Try `report(path, *rows, unit="ms")`. In `report(path, *rows, **options)` the keys may change the outcome. Check the skipped call locations even when strict mode passes. The report follows direct imports inside functions, including local aliases.
+
+## Combine tables on consecutive PDF pages
+
+Use `zw doc tables readings.pdf` to check the table numbers, page numbers, headers and units. If tables 2 through 4 form one series, try
+
+```bash
+zw doc tables readings.pdf --table 2-4 --raw
+zw data analyze readings.pdf --table 2-4 --metric value --trace --json
+```
+
+A range uses table numbers. Each selected table must be on the next page with the same headers in the same order. Check that units and meaning also agree. For different headers or a page gap, select one table at a time. CSV keeps one header. The analysis includes record offsets in `documentTable.segments`. Traces use the original table, page and local row. Repeat `--borderless` throughout if using inferred columns.
+
+## Compare two measurements
+
+Run `zw data analyze readings.csv --metric time --correlate size --trace`. The output compares linear association (Pearson) and rank association (Spearman) on the same complete pairs. Ties receive their average ranks. Both coefficients are null if fewer than three pairs remain or a column is constant. Inspect exclusions before drawing conclusions. Neither statistic establishes causation.
+
+In the repository, try `corepack pnpm --silent zw data analyze examples/data/deliveries.csv --metric freight --correlate units --trace`. The ten pairs yield a Pearson coefficient around −0.028 and a rank coefficient around 0.787. The order tends to agree even though linear association is weak. Check record 7 at CSV line 8 against the accompanying notes before interpreting the difference.
+
+## Compare a revision before accepting it
+
+Run `corepack pnpm --silent zw data compare examples/data/readings-before.csv examples/docs/readings-after.md --against-table 1 --key id`. Reading `001` changed from 28 to 29. The CSV line and the original Markdown line appear together. For missing or duplicate identifiers, check the indicated source and use a column unique in both inputs. Add `--strict --json` to fail on differences and keep the report on stdout. See [the data guide](../packages/data/README.md#compare-two-versions) for column selection and limits.
+
+For new code files, `zw dev review --worktree --impact --include-untracked` reads eligible nonignored modules locally before staging them. The report identifies which new paths were read. Leave the flag off to list names only. Strict mode still warns that the paths are untracked.
+
+## Check standalone edits, wrapped text and formulas
+
+`zw dev review --worktree --impact` checks supported JS/TS diagnostics in edited standalone files and reports them separately from caller counts. Include eligible new files locally with `--include-untracked`.
+
+Try `corepack pnpm --silent zw doc search examples/docs/wrapped.md "release window" --join-lines --context 1`. Both lines are marked. Use `--json` for the inclusive source range. Markdown, plain text and text-layer PDFs support this option.
+
+For workbooks with a shared literal identifier, try `zw data compare before.xlsx after.xlsx --key id --formulas`. Saved results can be stale or missing. Expression comparison looks for changes to the calculations even when their saved results agree. See [limits and examples](experience/ZW_LOCAL_EVIDENCE.md).
+
+## Follow all results
+
+Run `zw help --search jsonl` for examples. From a source checkout, try these read-only commands.
+
+```sh
+corepack pnpm --silent zw doc search examples/docs/wrapped.md "release window" --join-lines --context 1 --jsonl
+corepack pnpm --silent zw data compare examples/data/readings-before.csv examples/docs/readings-after.md --against-table 1 --key id --jsonl
+```
+
+For a single JSON object, replace `--jsonl` with `--json` in the search example. Both formats can be piped to a slow reader. Check the exit code. If you see `OUTPUT_WRITE_FAILED`, discard partial output and check the destination before retrying.
+
+The second command locates the change to `001` in both files and gives full rows for `002` and `005`. Look for one added, one removed, one changed and two unchanged records in the last line. Discard a stream without a final summary. Check for private values before sharing. See [JSON Lines](JSON_CONTRACTS.md#json-lines).
+
+Before shipping a JS or TS package, check what a downstream user can still import.
+
+```sh
+zw dev review --worktree --public-api
+zw dev review --staged --public-api --strict --json
+```
+
+If the report says `Calls with 0 arguments are no longer accepted` for `read`, try the old `read()` call in a consumer. Restore a default or overload when that call should still work. For an unchecked entry, verify the export target in `package.json` and whether it is present in the selected Git snapshot. `--public-api` already includes `--impact`.
+
+When a function keeps the same argument count, check for `parameter-type` or `return-type`. For example, requiring a formerly optional `tag` can break the first parameter. Look for `Parameter 1` and `Check tag.` Restore the optional field if old inputs remain valid. For an unchecked type, compile a downstream example with its usual dependencies.
+
+Suppose `load()` returns a promise for a page of readings. Removing optional units and comments can break readers of `rows[0].unit` and `rows[0].note`. One `lost-member` finding lists `rows[].unit` and `rows[].note` together. Each finding shows up to five examples. If it says `and more`, compile the downstream project to check the remaining reads.
+
+If a public `Options` type now requires `limit`, `type-input` points to the old objects that may need a value. If a required result field becomes optional, `type-output` tells you to check existing readers. `lost-member` identifies a missing optional property. A missing default on `Page<T = string>` can trigger `type-arity` for code using `Page` without a type argument. Restore a compatible default or migrate those consumers.
+
+For platform types such as `Buffer` or `HTMLElement`, inspect `Type environments`. A package with `@types/node` declared on both sides normally uses the built-in Node 20 model. A direct `types: []` in `tsconfig.json` disables that automatic selection. Browser types come from an explicit DOM library setting or reference. Check the selected revisions and type environment before investigating a missing declaration in the consumer build.
+
+In a large `zw dev review --worktree --impact`, start with the suggested locations. The report separates large hunks from line warnings and counts matching lines in tests, scripts and other paths. If a file operation reports `also lines 8–10`, check those lines as well as the first. The same rule counts once per hunk. `--impact` can find a call like `move(src, dst)` even when `import { rename as move } from 'node:fs'` is outside the patch. Plain reviews and commit previews only see the patch.
+
+For the missing-test check, `--impact` ignores verified changes to ordinary standalone comments and blank lines between JS/TS statements in both code and tests. Stage a new test with the source or include its contents with `--worktree --impact --include-untracked`. A listed path alone cannot satisfy the test check. Use `--json` for every finding and `--strict` to fail a check on any warning, new diagnostic or incomplete caller check.
+
+## Check an apparent reversal
+
+```sh
+corepack pnpm --silent zw data analyze examples/data/bench-series.csv --metric score --trend day --group-by bench
+corepack pnpm --silent zw doc summary examples/docs/wrapped.md --focus 发布日期
+```
+
+Both groups gained 10 points, yet the average dropped by 36.67. The change in their shares accounts for −46.67 points using the first day as the reference. The report also flags missing dates and explains why a zero or negative starting mean has no relative percentage.
+
+If each row holds a batch mean, compare the two ways to average it.
+
+```sh
+corepack pnpm --silent zw data analyze examples/data/bench-batches.csv --metric score --weight samples --group-by bench --trend day
+```
+
+Across four batches, the daily average rises from 45 to 55 when each batch has equal weight. Weighting by the number of samples recovers the decrease from 68.33 to 31.67 in the twelve original observations. Use the count that went into each mean. A batch total needs a different calculation. Add `--trace` to locate excluded weights, or `--json` to compare `trend.direction` with `trend.rowDirection`.
+
+The summary preserves lines 3–4 of the source. Focused summaries automatically consider soft wraps in Markdown, plain text and text-layer PDFs. Use search to inspect all occurrences.
+
+When changing a required property to an optional one, use `zw dev review --worktree --impact --strict`. Look for nullable access or invocation sites. A required return that can be skipped also needs review. Check the reported file and line with the project's own compiler.
+
+## Check a calibration change
+
+From a built checkout, inspect the sample log. Rig A has two measurements with a mean of 0.0013. Rig B has one usable measurement. The trace points to `pending` on physical line 4.
+
+```sh
+corepack pnpm --silent zw data analyze examples/data/calibration.jsonl --metric elapsed --group-by rig --trace
+corepack pnpm --silent zw data analyze --stdin --format jsonl --metric elapsed --trace < examples/data/calibration.jsonl
+```
+
+Use `.jsonl` or `.ndjson` for one UTF-8 object per line. Remove duplicate top-level fields within each record before reading either JSON format. Sample checks also validate the tail. Choose `--jsonl` for output from search or comparison only.
+
+`zw dev review --worktree --strict` flags a change from `dt < 1.25e-3` to `dt < 0.0015`. Writing the original number as `0.00125` alone keeps the same value. To check the source report use `zw doc search report.pdf tolerance --context 2`. Each result includes the page and context stops at the page edge. Try all three steps in a temporary repository with `corepack pnpm eval:workflows`.
+
+## Grouped headings and repeated identifiers
+
+```sh
+zw doc tables examples/docs/trials.html --header-rows 2
+zw data analyze examples/docs/trials.html --table 1 --header-rows 2 --metric "phase / end" --group-by series --fill-merged series --trace
+zw data compare examples/data/measurements-before.csv examples/docs/measurements.html --against-table 1 --key series --key day --fill-merged series
+```
+
+The first command shows the joined column names. The analysis excludes the pending reading in physical row 6, column 4. Series A averages 12 and series B averages 16. The comparison matches by series and day. It finds the reading that changed from 12 to 14 and reports the switch from series C to B as one removal and one addition. Inspect the original grid with `zw doc tables <file> --json` if headers overlap the data or labels are ambiguous.
+
+### Two heading rows in Excel
+
+Use your workbook in place of `trials.xlsx`. To reproduce the example, place the [HTML table](../examples/docs/trials.html) at C4 in a blank sheet. Preserve the merged cells and store `01` and `02` as text. Start with `zw data inspect trials.xlsx`. A merge at C4:C5 suggests checking where the first observation begins.
+
+```sh
+zw data inspect trials.xlsx --header-rows 2 --json
+zw data analyze trials.xlsx --header-rows 2 --metric "phase / end" --group-by series --fill-merged series --trace
+zw data compare trials.xlsx examples/docs/trials.html --header-rows 2 --against-table 1 --against-header-rows 2 --key series --key run --fill-merged series --strict
+```
+
+Inspect `headerGrid` for the original labels and `columns` for usable names. The second command repeats `series` only inside its vertical merges. It identifies `pending` in F9. The comparison selects the two depths independently. With the original layout and values, four records match by series and run.
+
+Preview the export with `zw data clean trials.xlsx --header-rows 2 --raw`. The output has one header row and keeps the original blank body cells. A row containing only a formula without a saved result or an error remains a missing observation in analysis. `--sequence` reports a gap. If a cell lies outside the saved range, save a fresh copy with all records included. The CLI stops before streaming changes or writing a partial file.
+
+### Compare identifiers from Word and Excel
+
+With a unique `id` in the first Word table and Excel worksheet, inspect both inputs before comparing them.
+
+```sh
+zw doc tables readings.docx --json
+zw data sample readings.xlsx --json
+zw data compare readings.docx readings.xlsx --table 1 --key id --strict --jsonl
+```
+
+Check the exit code and the summary's `identical` field. A decoding failure leaves standard output empty. If `DOCUMENT_READ_FAILED` or `DATA_READ_FAILED` mentions text encoding, check the input path in `why` and save a new copy with UTF-8 or byte-order-marked UTF-16 XML. Workbook XML checks include unselected sheets.
+
+## Check JSON field types
+
+Run this example in the repository to see how a measurement can change type while its displayed digits stay the same.
+
+```bash
+corepack pnpm --silent zw data compare examples/data/calibration.jsonl examples/data/calibration-typed.jsonl --key rig --key run --json-types --strict
+```
+
+The report locates line 2 in both files. For rig `B` and run `001`, `elapsed` changed from the number `0.00125` to the string `"0.00125"`. Strict mode exits 1 with one changed cell and three unchanged records. Remove `--json-types` to compare text instead. All four records then match. Use two JSON, JSON Lines or NDJSON inputs. A key changing type counts as a removal and an addition.
+
+## Check a field migration
+
+After a rename, run `zw dev review --worktree --impact --strict`. For TS7053 inspect the indicated access, for example `row['sample_id']`, and the upstream type. Check the guide with `zw doc search guide.docx sample_id --context 1`. The line numbers refer to the plain-text conversion.
+
+```sh
+corepack pnpm --silent zw data compare examples/data/calibration.jsonl examples/data/calibration-revised.csv --key rig --key run --map-column rig=device --map-column elapsed=duration_s
+```
+
+The compound key identifies run 002 on device A. The value changed from 0.0014 on line 3 to 0.0015 on line 4. The three other records match. Verify units before pairing headers. See [the field migration workflow](experience/ZW_FIELD_MIGRATION.md) for strict checks, ambiguous names and examples.
+
+## Trace a renamed status
+
+If the allowed values change from `active | idle` to `ready | idle`, review each TS2367 comparison or TS2678 switch case reported by `zw dev review --worktree --impact --strict`. Confirm how the caller should handle the new value. Rerun the review after fixing the branch.
+
+```sh
+corepack pnpm --silent zw doc search examples/docs/status.md active --whole-word --context 1
+corepack pnpm --silent zw doc summary examples/docs/status.md --focus active --whole-word
+corepack pnpm --silent zw data analyze examples/data/status.csv --where phase=active --metric ms --trace
+```
+
+Search and summary both cite line 5. Matching ignores case, preserves underscores inside words and does not segment continuous Chinese text. The analysis selects four of seven rows. Three measurements average 12 ms. Source record 4 (line 5) contains `pending`.
+
+Use `--where run=005 --where run=006` alongside `--where phase=active` to average just these two runs (13 ms). Values are trimmed and case-sensitive. Use `--where phase=` for missing data. Check `zw data sample` for spelling and leading zeros if no rows match. Filter values appear in reports and can appear in shell history. See the [workflow and limits](experience/ZW_STATUS_MIGRATION.md).
+
+If a group name spans multiple rows, the default grouping uses the original cells. Check the warning before interpreting the mean. After confirming that the label applies to every row of its vertical merge, pass `--fill-merged`. Ordinary blanks stay blank. The document example selects rows 3 and 4 for an average of 12.
+
+In an XLSX file, use `zw data analyze trials.xlsx --metric score --group-by team --fill-merged team --trace`. A shared team label above scores of 10 and 30 now gives a mean of 20 for both records. Use `zw data compare prior.csv trials.xlsx --key team --key run --fill-merged team --strict` to check the same records against a flat file. For a shared measurement, date, weight or correlation value, provide a separate value for each record in a copy.
+
+```sh
+corepack pnpm --silent zw data analyze examples/docs/trials.html --table 1 --header-rows 2 --metric "phase / end" --where series=A --fill-merged series --trace
+```
+
+## Check a revised guide
+
+```sh
+corepack pnpm --silent zw doc compare examples/docs/status.md examples/docs/status-revised.md --context 1
+zw doc compare draft.docx final.pdf --strict --jsonl
+```
+
+Line 5 changes from “Replace active with ready before the next import.” to “Use ready for new imports.” The minus line cites the earlier text and the plus line cites the replacement. `--context 1` adds an unchanged line on either side. Add `--strict` to fail CI on different text. A completed difference keeps its report on stdout and exits 1. A read error appears on stderr.
+
+The [comparison](experience/ZW_DOC_COMPARE.md) accepts two supported document paths, including Word and searchable PDFs. PDF evidence includes physical page numbers. The result concerns extracted text only. Fonts, pictures, layout and link targets behind a label may change without a text difference. `--ignore-space-change` trims and collapses spaces and tabs within each line. Omit it for indentation-sensitive content. If exact alignment exceeds the work budget, compare corresponding sections separately. Use `zw data compare` for rows identified by keys.

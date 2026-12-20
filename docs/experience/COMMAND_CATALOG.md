@@ -14,7 +14,7 @@ by domain so future work does not mix unrelated tools.
   removing files, or sending network requests.
 - Sensitive JSON output includes `operationPlan` with `schemaVersion`, subjects,
   reads, writes, deletes, execution, network, secrets, risk, confirmation
-  requirements, and a `sha256-v1` fingerprint.
+  requirements, and a `sha256-v2` fingerprint.
 - Command-level read, write, Git, shell, network, secret, and safety boundaries
   are tracked in `docs/CAPABILITY_MATRIX.md` and checked by `pnpm verify`.
 - `--plan-fingerprint <hash>` can be used with `--yes` to reject a confirmed
@@ -127,16 +127,18 @@ Common failures:
 
 ## `zw dev`
 
-| Command         | Description                                         | Example                  |
-| --------------- | --------------------------------------------------- | ------------------------ |
-| `zw dev status` | Show branch, staged, unstaged, and untracked        | `zw dev status`          |
-| `zw dev review` | Review staged or working-tree changes               | `zw dev review --staged` |
-| `zw dev commit` | Suggest a structured commit preview                 | `zw dev commit`          |
-| `zw dev sync`   | Reset the local branch to the same branch on origin | `zw dev sync`            |
+| Command         | Description                                                    | Example                                       |
+| --------------- | -------------------------------------------------------------- | --------------------------------------------- |
+| `zw dev status` | Show branch, staged, unstaged, and untracked                   | `zw dev status`                               |
+| `zw dev review` | Review local or committed changes and optionally check callers | `zw dev review --base main --impact --strict` |
+| `zw dev commit` | Suggest a structured commit preview                            | `zw dev commit`                               |
+| `zw dev sync`   | Reset the local branch to the same branch on origin            | `zw dev sync`                                 |
 
 Safety:
 
 - `zw dev status`, `zw dev review`, and `zw dev commit` do not modify Git state.
+- In `zw dev review --staged` and `zw dev commit`, inspect the reported JS/TS call location for file writes, subprocesses and network requests. [The local call check](../../packages/dev/README.md#check-new-calls-in-a-patch) follows optional calls and visible named Node imports within the patch.
+- `zw dev review --public-api` includes local caller checks and compares [public JS/TS imports, call counts and callable types](ZW_PUBLIC_API.md). It works with staged, working-tree and committed changes. New source files require explicit `--worktree --include-untracked`. AI review is separate.
 - `zw dev sync` updates Git state by fetching `origin` and hard-resetting the
   current branch to `origin/<branch>`. It previews by default and requires
   `--yes` to execute. If tracked changes or local commits ahead of the remote
@@ -148,10 +150,13 @@ Safety:
   Git status, and tracked/staged content digests so stale confirmations are
   rejected when local state changes.
 - `zw dev commit` reads staged changes only.
+- Use `zw dev review --worktree --impact --include-untracked` to read new eligible modules locally before staging. The default only lists new paths.
+- `zw dev review --impact` checks edited JS/TS sources, standalone files and direct Python callers. Supported TS diagnostics include indexed reads and writes, tuple slots, nullable accesses, optional calls and missing required returns. Python static checks do not run project code.
 - `zw dev review --staged` and `zw dev review --worktree` keep sources explicit.
 - Commit previews include a structured Conventional Commit suggestion, suggested
   body lines, staged risk findings, change categories, and recommended checks so
   users know what to review before copying the message.
+- Human reviews show priority locations first. Grouped advice does not change strict counts or JSON findings.
 - Review output includes diff hunk summaries and deterministic risk signals for
   large hunks, shell execution, file mutation, network access, secret-like
   literals, destructive Git commands, and focused tests.
@@ -169,16 +174,26 @@ Common failures:
 
 ## `zw doc`
 
-| Command          | Description                                       | Example                                      |
-| ---------------- | ------------------------------------------------- | -------------------------------------------- |
-| `zw doc summary` | Summarize supported documents                     | `zw doc summary notes.md`                    |
-| `zw doc extract` | Extract headings, links, code blocks, frontmatter | `zw doc extract notes.md`                    |
-| `zw doc convert` | Convert with explicit output control              | `zw doc convert notes.md --output notes.txt` |
-| `zw doc outline` | Create a heading outline                          | `zw doc outline notes.md`                    |
-| `zw doc search`  | Search by keyword                                 | `zw doc search notes.md install`             |
+| Command          | Description                                             | Example                                       |
+| ---------------- | ------------------------------------------------------- | --------------------------------------------- |
+| `zw doc tables`  | Inspect tables or select a table or PDF range for CSV   | `zw doc tables notes.docx --table 1 --raw`    |
+| `zw doc scan`    | Preview OCR on scanned pages                            | `zw doc scan notes.pdf --pages 1-2`           |
+| `zw doc summary` | Summarize supported documents                           | `zw doc summary notes.md`                     |
+| `zw doc extract` | Extract headings, links, code blocks, frontmatter       | `zw doc extract notes.md`                     |
+| `zw doc convert` | Convert with explicit output control                    | `zw doc convert notes.md --output notes.txt`  |
+| `zw doc outline` | Create a heading outline                                | `zw doc outline notes.md`                     |
+| `zw doc search`  | Search by keyword or wrapped phrase with `--join-lines` | `zw doc search notes.md install`              |
+| `zw doc compare` | Find text changes between two versions                  | `zw doc compare old.docx new.pdf --context 2` |
 
 Safety:
 
+- `zw doc summary --focus` considers soft wraps in Markdown, text and text-layer PDF prose. It preserves the matched line range.
+- PDF search results cite the physical page. Context stays on that page and excludes generated separators.
+- DOCX and HTML search cite extracted text lines. Native headings, hyperlinks and prose come from the parser. Use `zw doc convert guide.docx --format text --raw` to inspect the lines.
+- `zw doc compare --strict` returns 1 on text changes and retains the report on stdout. See [document comparison](ZW_DOC_COMPARE.md) for original line locations, normalization and streaming.
+- `zw doc search --jsonl` streams all matches and requested context. Require a final summary even for zero hits.
+- `zw doc tables` reads Markdown, DOCX, HTML or ruled text PDF tables. Use `--borderless` for opt-in alignment inference on a text PDF. CSV output accepts a single table or a range such as `--table 1-3` on consecutive PDF pages with the same headers. Use `--fill-merged` only for vertical group labels.
+- `zw doc scan` uses local macOS Vision and Swift only after confirmation.
 - `zw doc convert notes.md --format text --raw` writes only converted text to a pipe.
 - Conversion previews by default when `--output` is used.
 - Use `--yes` to write the output file.
@@ -195,16 +210,25 @@ Current format support:
 
 ## `zw data`
 
-| Command           | Description                         | Example                                      |
-| ----------------- | ----------------------------------- | -------------------------------------------- |
-| `zw data inspect` | Show table shape and missing values | `zw data inspect sales.xlsx --sheet Q1`      |
-| `zw data analyze` | Analyze numeric columns             | `zw data analyze sales.csv`                  |
-| `zw data clean`   | Trim values and export CSV or TSV   | `zw data clean sales.tsv --output clean.csv` |
-| `zw data schema`  | Infer lightweight column schema     | `zw data schema sales.xlsx --sheet Q1`       |
-| `zw data sample`  | Show sample rows                    | `zw data sample sales.csv --rows 3`          |
+| Command           | Description                            | Example                                        |
+| ----------------- | -------------------------------------- | ---------------------------------------------- |
+| `zw data inspect` | Show table shape and missing values    | `zw data inspect sales.xlsx --sheet Q1`        |
+| `zw data compare` | Match rows by key across two versions  | `zw data compare old.csv new.csv --key id`     |
+| `zw data analyze` | Analyze a file, document table or pipe | `zw data analyze --stdin --format tsv --trace` |
+| `zw data clean`   | Trim values and export CSV or TSV      | `zw data clean sales.tsv --output clean.csv`   |
+| `zw data schema`  | Infer lightweight column schema        | `zw data schema sales.xlsx --sheet Q1`         |
+| `zw data sample`  | Show sample rows                       | `zw data sample sales.csv --rows 3`            |
 
 Safety:
 
+- For batch means, use `--metric score --weight samples` to compare the sample mean and the equal-row mean. Positive weights determine group shares and daily changes. Use `--trace` to find exclusions and check the [weighted mean rules](ZW_WEIGHTED_MEANS.md) before interpreting the result.
+- Use `--group-by` and `--trend` with a metric to compare groups on the first and last dates. Two usable dates give differences and missing-day counts. Complete groups support a breakdown using the first day’s shares. `--sequence` checks lag-one autocorrelation in input order.
+- `zw data compare old.csv new.jsonl --key id --map-column id=sample_id` pairs renamed fields explicitly. Repeat for each pair. Unpaired names must still match exactly to compare their values.
+- `zw data compare old.json new.jsonl --key id --json-types` distinguishes missing, null, empty and typed values. Type changes in keys count as removals and additions.
+- `zw data compare --jsonl` includes complete changed cells and full added and removed rows. Check the final summary and protect sensitive values.
+- `zw data compare` matches a unique shared column or a combination selected by repeating `--key`. `--header-rows` and `--against-header-rows` control worksheet or document header depth on each side. The same `--header-rows` selection is available for XLSX in `inspect`, `sample`, `schema`, `analyze` and `clean`. `--fill-merged` selects a vertical label within a composite key. For two XLSX files, `--formulas` checks individual formulas using literal keys and headers. Use `--sheet` or `--table` for the baseline and `--against-sheet` or `--against-table` for the revision. `--strict` returns 1 on differences and keeps the report on stdout.
+- Use `zw data analyze readings.jsonl --metric elapsed --trace` for UTF-8 measurement logs. Piped inputs accept `--format jsonl`. See [calibration checks](ZW_CALIBRATION.md) for supported shapes and failure cases.
+- Use `zw data analyze report.pdf --table 1 --trace` for source coordinates. For [merged cells](ZW_MERGED_CELLS.md), choose one vertical group or filter label in a worksheet or document with `--fill-merged` and a separate `--metric`.
 - Cleaning previews by default when `--output` is used.
 - Use `--yes` to write the output file.
 - Confirmed cleaning refuses to overwrite the input file or an existing output
@@ -212,13 +236,12 @@ Safety:
 
 Current format support:
 
-- Supported: `.csv`, `.tsv`, `.json`, `.xlsx`
+- Supported file types include `.csv`, `.tsv`, `.json`, `.jsonl`, `.ndjson` and `.xlsx`.
 - XLSX support reads the first worksheet by default. Use `--sheet <name>` on
   inspect, analyze, clean, schema, or sample to select a worksheet by name.
 - JSON sampling preserves exact number text in identifiers and nested cells. Grouped quantities such as `1,000` are included in statistics. Analysis reports precision and range exclusions by column.
 - XLSX values are normalized to strings for this foundation version.
-- Blank headers become `column_<index>`, and duplicate headers gain numeric
-  suffixes before JSON sample or schema output is generated.
+- Reserve all original names before generating `column_<index>` for blanks and numeric suffixes for duplicates. Exact spellings have priority over padded spellings. Inspect `headerAdjustments` in JSON when a conflict was repaired. Comparisons still require unique nonempty source headers.
 - Schema inference recognizes numbers, booleans, valid `YYYY-MM-DD` or
   `MM/DD/YYYY` dates, percentages, common currency values, strings, empty
   columns, and mixed columns. Source values are not normalized or rewritten.

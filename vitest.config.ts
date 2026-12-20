@@ -7,6 +7,12 @@ const rootDirectory = path.dirname(fileURLToPath(import.meta.url));
 export default defineConfig({
   resolve: {
     alias: {
+      ...Object.fromEntries(
+        ['ai', 'auto', 'config', 'data', 'dev', 'doc', 'plugin', 'teach', 'web'].map((name) => [
+          '@zaowu-labs/' + name + '/domain',
+          path.resolve(rootDirectory, 'packages', name, 'src/domain.ts'),
+        ])
+      ),
       '@zaowu-labs/ai': path.resolve(rootDirectory, 'packages/ai/src/index.ts'),
       '@zaowu-labs/auto': path.resolve(rootDirectory, 'packages/auto/src/index.ts'),
       '@zaowu-labs/config': path.resolve(rootDirectory, 'packages/config/src/index.ts'),
@@ -23,6 +29,7 @@ export default defineConfig({
     globals: true,
     environment: 'node',
     pool: 'forks',
+    setupFiles: ['./scripts/test-environment.mjs'],
     include: ['packages/**/*.test.ts'],
     coverage: {
       reporter: ['text', 'json', 'html'],

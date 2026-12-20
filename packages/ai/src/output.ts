@@ -1,7 +1,4 @@
-import { link, open, unlink } from 'node:fs/promises';
-import { randomUUID } from 'node:crypto';
-import path from 'node:path';
-import { prepareExclusiveOutputPath, ZaoWuError } from '@zaowu-labs/core';
+import { publishTextFile, prepareExclusiveOutputPath, ZaoWuError } from '@zaowu-labs/core';
 import { assertAIRequestActive } from './transport.js';
 
 const conflict = {
@@ -28,25 +25,15 @@ export const saveAIAnswer = async (
   signal?: AbortSignal
 ): Promise<void> => {
   assertAIRequestActive(signal);
-  const temporary = path.join(path.dirname(outputPath), `.zaowu-answer-${randomUUID()}.tmp`);
-  let created = false;
   try {
-    const file = await open(temporary, 'wx', 0o600);
-    created = true;
-    try {
-      await file.writeFile(content, 'utf8');
-      await file.sync();
-    } finally {
-      await file.close();
-    }
-    assertAIRequestActive(signal);
-    await link(temporary, outputPath);
+    await publishTextFile(outputPath, content, {
+      mode: 0o600,
+      beforePublish: () => assertAIRequestActive(signal),
+    });
   } catch (error) {
     if (error instanceof ZaoWuError) throw error;
     throw new ZaoWuError(
       (error as NodeJS.ErrnoException).code === 'EEXIST' ? conflict : writeFailure
     );
-  } finally {
-    if (created) await unlink(temporary).catch(() => {});
   }
 };

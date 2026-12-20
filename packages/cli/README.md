@@ -8,18 +8,21 @@ teaching material, and automation. This package installs the `zw` command.
 Use Node.js 20.19.0 or newer. Git commands also require Git.
 
 ```sh
-npm install -g @zaowu-labs/cli@1.4.0
+npm install -g @zaowu-labs/cli@2.0.0
 zw --version
 zw doctor
 zw teach plan "Git staging"
 ```
 
 The lesson outline runs locally without a project file or model account.
-For one-off use, run `npx --package @zaowu-labs/cli@1.4.0 zw --help`.
+For one-off use, run `npx --package @zaowu-labs/cli@2.0.0 zw --help`.
 If npm 12 reports `EALLOWREMOTE`, XLSX support needs the pinned SheetJS URL.
 Review it before enabling remote dependencies for this installation with
-`npm install -g --allow-remote=all @zaowu-labs/cli@1.4.0`.
+`npm install -g --allow-remote=all @zaowu-labs/cli@2.0.0`.
 [Installation guide](https://github.com/zaowu-labs/zaowu/blob/main/docs/GETTING_STARTED.md#install)
+
+Upgrading from 1.x? Refresh saved previews and check [the migration guide](https://github.com/zaowu-labs/zaowu/blob/main/docs/UPGRADING_2.md).
+For a one-off run with npm 12, use `npx --allow-remote=all --package @zaowu-labs/cli@2.0.0 zw --help` after reviewing the dependency.
 
 ## Use your own files
 

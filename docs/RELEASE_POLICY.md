@@ -7,6 +7,7 @@ ZaoWu publishes public npm packages under `@zaowu-labs`. This policy defines the
 - The root package and every `@zaowu-labs/*` workspace package use the same version.
 - Before `1.0.0`, breaking command or JSON contract changes must be called out
   in the changelog even when semver still permits `0.x` movement.
+- After 1.0, breaking changes to supported CLI, JSON or public package contracts require a major version and migration guidance. Include new members of closed TypeScript unions when checking exhaustive consumers.
 - Patch releases are for bug fixes, docs corrections, and validation hardening.
 - Minor releases are for new commands, new supported file formats, or additive
   JSON contract fields.
@@ -82,7 +83,8 @@ The publishing workflow must preserve all of these rules:
   publish step.
 - The publish job builds its own fresh checkout and validates the exact tarballs
   before uploading them. Each tarball must include compiled entries, declarations,
-  expected CLI executables, the release version, and resolved internal dependencies.
+  every conditional export, the bundled native OCR helper, expected CLI executables,
+  the release version, and resolved internal dependencies.
 - Publish explicit verified tarball paths with npm; do not rely on implicit
   current-directory publish behavior or another job's build output.
 - The workflow publishes only `@zaowu-labs/*` workspace packages and never publishes

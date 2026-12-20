@@ -1,0 +1,126 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.zaowu.dev/zaowu.command.doc-tables.schema.json",
+  "title": "ZaoWu Doc Tables Result",
+  "type": "object",
+  "required": ["schemaVersion", "status", "filePath", "format", "tableCount", "tables"],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "status": {
+      "const": "ok"
+    },
+    "filePath": {
+      "type": "string"
+    },
+    "format": {
+      "enum": ["markdown", "html", "docx", "pdf"]
+    },
+    "tableCount": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "tables": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["number", "columnCount", "rowCount", "headers", "rows", "spans", "paddedRows"],
+        "properties": {
+          "number": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "columnCount": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "rowCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "headers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "maxItems": 1024
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1,
+              "maxItems": 1024
+            }
+          },
+          "spans": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["row", "column", "rowSpan", "columnSpan"],
+              "properties": {
+                "row": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "column": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "rowSpan": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "columnSpan": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "paddedRows": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "line": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "endLine": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "inferred": {
+            "const": true
+          },
+          "headerGrid": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1,
+              "maxItems": 1024
+            },
+            "minItems": 2,
+            "maxItems": 500000
+          }
+        },
+        "additionalProperties": false
+      },
+      "maxItems": 200
+    }
+  },
+  "additionalProperties": false
+}

@@ -81,7 +81,7 @@ const tokenCount = (value: unknown): number | undefined =>
 
 export const readAIStream = async (
   response: AIFetchResponse,
-  provider: string,
+  provider: 'openai' | 'ollama' | 'anthropic',
   onChunk: (text: string) => void
 ): Promise<{ output: string; usage: AIUsage | null }> =>
   consumeResponse(response, async () => {

@@ -1,0 +1,253 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.zaowu.dev/zaowu.command.doc-compare.schema.json",
+  "title": "ZaoWu Document Comparison Report",
+  "type": "object",
+  "$defs": {
+    "side": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["filePath", "lineCount"],
+      "properties": {
+        "filePath": {
+          "type": "string",
+          "minLength": 1
+        },
+        "lineCount": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 250000
+        },
+        "pageCount": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "range": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["start", "count"],
+      "properties": {
+        "start": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 250001
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 250000
+        }
+      }
+    },
+    "line": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["line", "text"],
+      "properties": {
+        "line": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "text": {
+          "type": "string"
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "change": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "before", "after"],
+          "properties": {
+            "type": {
+              "const": "hunk"
+            },
+            "before": {
+              "$ref": "#/$defs/range"
+            },
+            "after": {
+              "$ref": "#/$defs/range"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "before"],
+          "properties": {
+            "type": {
+              "const": "removed"
+            },
+            "before": {
+              "$ref": "#/$defs/line"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "after"],
+          "properties": {
+            "type": {
+              "const": "added"
+            },
+            "difference": {
+              "$ref": "https://schemas.zaowu.dev/zaowu.command.shared.schema.json#/$defs/textDifference"
+            },
+            "after": {
+              "$ref": "#/$defs/line"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "before", "after"],
+          "properties": {
+            "type": {
+              "const": "context"
+            },
+            "before": {
+              "$ref": "#/$defs/line"
+            },
+            "after": {
+              "$ref": "#/$defs/line"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "baseline",
+    "revision",
+    "status",
+    "identical",
+    "hunks",
+    "added",
+    "removed",
+    "unchanged",
+    "changes"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "baseline": {
+      "$ref": "#/$defs/side"
+    },
+    "revision": {
+      "$ref": "#/$defs/side"
+    },
+    "context": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 5
+    },
+    "ignoreSpaceChange": {
+      "const": true
+    },
+    "status": {
+      "const": "ok"
+    },
+    "identical": {
+      "type": "boolean"
+    },
+    "hunks": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 250000
+    },
+    "added": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 250000
+    },
+    "removed": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 250000
+    },
+    "unchanged": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 250000
+    },
+    "strictPassed": {
+      "type": "boolean"
+    },
+    "changes": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/change"
+      }
+    }
+  },
+  "if": {
+    "properties": {
+      "identical": {
+        "const": true
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "added": {
+        "const": 0
+      },
+      "removed": {
+        "const": 0
+      },
+      "hunks": {
+        "const": 0
+      },
+      "strictPassed": {
+        "const": true
+      },
+      "changes": {
+        "maxItems": 0
+      }
+    }
+  },
+  "else": {
+    "properties": {
+      "strictPassed": {
+        "const": false
+      },
+      "hunks": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "changes": {
+        "minItems": 2
+      }
+    },
+    "anyOf": [
+      {
+        "properties": {
+          "added": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      {
+        "properties": {
+          "removed": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      }
+    ]
+  }
+}

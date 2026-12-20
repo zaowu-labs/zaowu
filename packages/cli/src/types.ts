@@ -11,6 +11,8 @@ export interface CommandRunnerOptions {
   cwd?: string;
   env?: NodeJS.ProcessEnv;
   timeout?: number;
+  input?: string;
+  maxBuffer?: number;
 }
 
 export type CommandRunner = (
@@ -24,6 +26,8 @@ export interface CliExecutionOptions {
   nodeVersion?: string;
   platform?: NodeJS.Platform;
   commandRunner?: CommandRunner;
+  /** Each awaited call receives one or more complete LF-terminated JSON lines. */
+  onJsonl?: (chunk: string) => void | Promise<void>;
   onChunk?: (chunk: string) => void;
   signal?: AbortSignal;
   stdin?: Readable;

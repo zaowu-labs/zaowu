@@ -1,9 +1,13 @@
 import { diagnosticResult } from '../output.js';
-import { planWorkflowFile, runWorkflowPlan, validateWorkflowFile } from '@zaowu-labs/auto';
+import {
+  planWorkflowFile,
+  workflowPlanDigest,
+  runWorkflowPlan,
+  validateWorkflowFile,
+} from '@zaowu-labs/auto';
 import {
   assertOperationPlanFingerprint,
   createOperationPlan,
-  hashOperationContent,
   formatConfirmation,
   formatLabeledList,
   formatOperationPlan,
@@ -67,7 +71,7 @@ export const handleAutoRun: DomainActionHandler = async (args, context) => {
     confirmationRequired: !context.yes,
     subjects: [
       `workflow:${plan.filePath}`,
-      `steps-sha256:${hashOperationContent(JSON.stringify(plan.steps))}`,
+      `steps-sha256:${workflowPlanDigest(plan)}`,
       ...writeSubjects,
     ],
     reads: [plan.filePath],

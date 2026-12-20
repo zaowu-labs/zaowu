@@ -1,0 +1,252 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.zaowu.dev/zaowu.command.data-compare-jsonl.schema.json",
+  "title": "ZaoWu Data Compare JSON Lines record",
+  "type": "object",
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "schemaVersion",
+        "command",
+        "baseline",
+        "revision",
+        "layout",
+        "key",
+        "columns"
+      ],
+      "properties": {
+        "type": {
+          "const": "start"
+        },
+        "schemaVersion": {
+          "const": 1
+        },
+        "command": {
+          "const": "data compare"
+        },
+        "baseline": {
+          "$ref": "https://schemas.zaowu.dev/zaowu.command.data-compare.schema.json#/$defs/source"
+        },
+        "revision": {
+          "$ref": "https://schemas.zaowu.dev/zaowu.command.data-compare.schema.json#/$defs/source"
+        },
+        "layout": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["baseline", "revision"],
+          "properties": {
+            "baseline": {
+              "$ref": "#/$defs/layout"
+            },
+            "revision": {
+              "$ref": "#/$defs/layout"
+            }
+          }
+        },
+        "key": {
+          "$ref": "https://schemas.zaowu.dev/zaowu.command.data-compare.schema.json#/properties/key"
+        },
+        "columns": {
+          "$ref": "https://schemas.zaowu.dev/zaowu.command.data-compare.schema.json#/properties/columns"
+        },
+        "formulas": {
+          "const": true
+        },
+        "jsonTypes": {
+          "const": true
+        }
+      },
+      "dependentSchemas": {
+        "jsonTypes": {
+          "$ref": "https://schemas.zaowu.dev/zaowu.command.data-compare.schema.json#/$defs/jsonMode"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "key", "record", "location", "values"],
+      "properties": {
+        "type": {
+          "enum": ["added", "removed"]
+        },
+        "key": {
+          "$ref": "https://schemas.zaowu.dev/zaowu.command.data-compare.schema.json#/$defs/rowKey"
+        },
+        "record": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "location": {
+          "$ref": "https://schemas.zaowu.dev/zaowu.command.data-compare.schema.json#/$defs/location"
+        },
+        "values": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "maxItems": 1024
+        },
+        "formulaColumns": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "uniqueItems": true,
+          "maxItems": 1024
+        },
+        "keyTypes": {
+          "$ref": "https://schemas.zaowu.dev/zaowu.command.data-compare.schema.json#/$defs/keyTypes"
+        },
+        "valueTypes": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 1024,
+          "items": {
+            "$ref": "https://schemas.zaowu.dev/zaowu.command.data-compare.schema.json#/$defs/jsonCellType"
+          }
+        }
+      },
+      "dependentRequired": {
+        "keyTypes": ["valueTypes"],
+        "valueTypes": ["keyTypes"]
+      },
+      "not": {
+        "required": ["valueTypes", "formulaColumns"]
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "key", "before", "after", "cells"],
+      "properties": {
+        "type": {
+          "const": "changed"
+        },
+        "key": {
+          "$ref": "https://schemas.zaowu.dev/zaowu.command.data-compare.schema.json#/$defs/rowKey"
+        },
+        "before": {
+          "$ref": "https://schemas.zaowu.dev/zaowu.command.data-compare.schema.json#/$defs/position"
+        },
+        "after": {
+          "$ref": "https://schemas.zaowu.dev/zaowu.command.data-compare.schema.json#/$defs/position"
+        },
+        "cells": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/cell"
+          },
+          "minItems": 1,
+          "maxItems": 1023
+        },
+        "keyTypes": {
+          "$ref": "https://schemas.zaowu.dev/zaowu.command.data-compare.schema.json#/$defs/keyTypes"
+        }
+      },
+      "allOf": [
+        {
+          "$ref": "https://schemas.zaowu.dev/zaowu.command.data-compare.schema.json#/$defs/typedChanges"
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "status", "counts", "identical"],
+      "properties": {
+        "type": {
+          "const": "summary"
+        },
+        "status": {
+          "const": "ok"
+        },
+        "counts": {
+          "$ref": "https://schemas.zaowu.dev/zaowu.command.data-compare.schema.json#/properties/counts"
+        },
+        "identical": {
+          "type": "boolean"
+        },
+        "strictPassed": {
+          "type": "boolean"
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "layout": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["headers", "firstColumn"],
+      "properties": {
+        "headers": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "uniqueItems": true,
+          "minItems": 1,
+          "maxItems": 1024
+        },
+        "firstColumn": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "cell": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["column", "beforeColumn", "afterColumn", "before", "after"],
+      "properties": {
+        "column": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "beforeColumn": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "afterColumn": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "before": {
+          "type": "string"
+        },
+        "after": {
+          "type": "string"
+        },
+        "beforeFormula": {
+          "type": "boolean"
+        },
+        "afterFormula": {
+          "type": "boolean"
+        },
+        "beforeType": {
+          "$ref": "https://schemas.zaowu.dev/zaowu.command.data-compare.schema.json#/$defs/jsonCellType"
+        },
+        "afterType": {
+          "$ref": "https://schemas.zaowu.dev/zaowu.command.data-compare.schema.json#/$defs/jsonCellType"
+        }
+      },
+      "dependentRequired": {
+        "beforeFormula": ["afterFormula"],
+        "afterFormula": ["beforeFormula"],
+        "beforeType": ["afterType"],
+        "afterType": ["beforeType"]
+      },
+      "not": {
+        "required": ["beforeFormula", "beforeType"]
+      }
+    }
+  }
+}

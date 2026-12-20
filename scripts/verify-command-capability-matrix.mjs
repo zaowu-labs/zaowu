@@ -91,7 +91,12 @@ const LEDGER_COLUMN_RULES = [
     allowed: (cell) => isNone(cell) || cell === 'read-only',
     label: 'Git state',
   },
-  { ledgerKey: 'executesShell', column: 'shell', allowed: isNoneOrBlocked, label: 'shell execution' },
+  {
+    ledgerKey: 'executesShell',
+    column: 'shell',
+    allowed: isNoneOrBlocked,
+    label: 'shell execution',
+  },
   { ledgerKey: 'usesNetwork', column: 'network', allowed: isNoneOrBlocked, label: 'network' },
   { ledgerKey: 'accessesSecrets', column: 'secrets', allowed: isNoSecretAccess, label: 'secrets' },
 ];

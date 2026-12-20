@@ -18,7 +18,7 @@ import {
   formatHelp,
   formatInitHelp,
 } from './root-help.js';
-import { getCliVersion } from './version.js';
+import { versionResult } from './version.js';
 import type { CliResult } from './types.js';
 // Only suggest a unique, single editing mistake. Never dispatch a suggestion.
 const suggestedHelp = (typed: string, candidates: readonly string[], prefix = 'zw'): string => {
@@ -133,11 +133,7 @@ export const resolveCommand = (parsed: ParsedArgs): CommandRoute => {
       fix: 'Use zw help, zw help data, or zw help data sample.',
     });
   if (hasFlag(parsed, '--version') || command === 'version') {
-    const version = getCliVersion();
-    return createResult(
-      0,
-      json ? JSON.stringify({ schemaVersion: 1, status: 'ok', version }) : version
-    );
+    return versionResult(json);
   }
   if (!command) {
     assertNoMissingOptionValues(parsed.missingValues);

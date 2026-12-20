@@ -4,6 +4,70 @@ ZaoWu connects local files, data, developer work, and explicitly selected models
 through one CLI. These recipes use existing commands. Each write or model request
 has its own visible plan; a prior approval does not authorize a later step.
 
+## From a merged table to a measurement report
+
+Use a local build or an installation containing the commands below.
+The repository includes a small calibration example.
+
+```sh
+zw doc tables examples/docs/measurements.html --json
+zw data analyze examples/docs/measurements.html --table 1 --metric value --group-by series --fill-merged series --trend day --trace
+zw doc tables examples/docs/measurements.html --table 1 --raw --fill-merged series | \
+  zw data analyze --stdin --metric value --group-by series --trend day --trace
+```
+
+The direct command points to table 1, row 5, column 3. Table rows include the header.
+Use this route to preserve page numbers for ruled PDFs and physical lines for Markdown.
+Table numbers run through the document in reading order. Look for selectable text and
+a closed rectangular grid with at least two rows and two columns. Check the preview
+before accepting the results. Each page is processed separately.
+
+The mean of series A is 12 across two measurements. Without filling the merged label
+only one row has a group. The trend still counts both numeric values. Series B has
+one usable value, 28. Check the fourth data record on CSV line 6. A line break inside
+a quoted note accounts for the extra line. The line number refers to the CSV entering
+analysis. Document coordinates remain available from `doc tables --json`.
+
+Choose a single table for raw output or use an explicit range for repeated PDF tables.
+For example, `zw doc tables readings.pdf --table 2-4 --raw` emits one header.
+Check the three consecutive pages for the same meaning and units before combining.
+For original cell coordinates run `zw data analyze readings.pdf --table 2-4 --metric value --trace`. When no table is found, check for explicit
+table markup. Flatten nested tables first. A PDF scan has no reliable cell boundaries.
+Raw output preserves cell text, including possible formula-like prefixes. Treat
+untrusted CSV as text when importing it into a spreadsheet.
+
+## Check the direction of change
+
+```sh
+zw doc tables checks.pdf --borderless --json
+zw data analyze checks.pdf --borderless --table 1 --metric score --group-by bench --trend day --trace
+zw data analyze examples/data/bench-series.csv --metric score --group-by bench --trend day
+```
+
+Use the first two commands on a text PDF with repeated column positions and numeric observations. Check inferred headers, row counts and missing cells against the original. Keep the same extraction options to preserve table numbering. The final example uses generated observations from the repository. The means for both benches rise by 10 while the overall mean drops from 68.33 to 31.67. Holding the first day's shares constant yields 78.33. A missing group on either day prevents that estimate. Use `--sequence` with a metric only for data in a meaningful record order. The coefficient is unavailable across gaps.
+
+## Local review in CI
+
+```sh
+zw dev review --base origin/main --impact --strict --json
+zw dev review --staged --impact --strict --json
+```
+
+On a clean checkout, use the first command with a locally available base and the
+feature tip checked out. The review follows the common ancestor to HEAD. Check
+`range` to confirm both endpoints when CI checks out a synthetic merge. Supply
+sufficient local history first. The review neither fetches nor stages files.
+
+The second command compares the index to HEAD. Use `--worktree` for unstaged
+changes against the index. Pick a single scope.
+
+With `--impact` a changed caller of a stable local API also gets checked. A syntax error may make downstream types unavailable. Fix the reported parse location and run the review again.
+
+Check `strictPassed` and `reviewChecks` on stdout even if the command exits 1.
+An incomplete caller may depend on a missing source. Inspect `impact.incompleteFiles`
+and run the project type checker. A malformed request produces an error on stderr.
+Run AI assistance separately.
+
 ## Ask about a command's output
 
 Inspect the table schema locally, then pipe it into an Ollama request preview.
@@ -50,7 +114,8 @@ zw doc summary report.docx
 zw doc convert report.docx --format markdown --output report.md
 ```
 
-The summary is an extractive heuristic, not a model answer. Inspect the conversion
+The development CLI cites local excerpts. Use `zw doc summary report.docx --focus deadline`
+and `zw doc search report.docx deadline --context 2` to check an exact passage. Inspect the conversion
 preview and copy its complete confirmation command, including the fingerprint.
 It creates `report.md` only if that path does not already exist. Open the result
 and remove private material before sending it to a provider.
@@ -153,3 +218,13 @@ filename in an existing directory, then preview again.
   100,000-character AI context limit. Review smaller staged changes for full coverage.
 - Workflow shell/network steps and plugin-code execution remain blocked. These
   recipes do not grant workflows authority to execute arbitrary `zw` commands.
+
+## Recovering from an interrupted run
+
+Run `zw auto run workflow.yml --json` to preview. On failure during execution,
+inspect `error.receipts` on stderr. If step one created a file and step two
+ran out of space, keep the first file and free disk space. Check its path and
+contents before removing the completed step from a separate copy of the
+workflow in the same directory. Preview that copy, review the new plan, and
+confirm using its new fingerprint. A retry never silently skips an existing
+output. Publishing a new file requires hard-link support in the destination.

@@ -7,8 +7,10 @@ import {
   convertDocument,
   DOC_DOMAIN,
   extractDocument,
+  extractDocumentTables,
   outlineDocument,
   searchDocument,
+  searchRecords,
   summarizeDocument,
 } from './index';
 
@@ -56,14 +58,14 @@ const writeDocxFixture = async (filePath: string, text: string): Promise<void> =
 
 const escapePdfText = (value: string): string => value.replace(/[\\()]/g, '\\$&');
 
-const createPdfFixture = (text: string): Buffer => {
+const createPdfFixture = (text: string, paths = ''): Buffer => {
   const objects = [
     '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n',
     '2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n',
     '3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>\nendobj\n',
     '4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n',
   ];
-  const stream = `BT\n/F1 18 Tf\n72 720 Td\n(${escapePdfText(text)}) Tj\nET`;
+  const stream = `${paths}\nBT\n/F1 18 Tf\n72 720 Td\n(${escapePdfText(text)}) Tj\nET`;
 
   objects.push(
     `5 0 obj\n<< /Length ${Buffer.byteLength(stream, 'ascii')} >>\nstream\n${stream}\nendstream\nendobj\n`
@@ -98,6 +100,9 @@ describe('doc domain', () => {
       'convert',
       'outline',
       'search',
+      'compare',
+      'scan',
+      'tables',
     ]);
   });
 
@@ -298,9 +303,29 @@ describe('doc domain', () => {
           {
             line: 1,
             text: 'ZaoWu PDF Fixture',
+            page: 1,
           },
         ]),
       });
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  }, 20_000);
+
+  it('searches the source page even if its only content resembles an export separator', async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'zw-physical-'));
+    const file = path.join(root, 'footer.pdf');
+    try {
+      await writeFile(file, createPdfFixture('-- 1 of 1 --'));
+      const row = { line: 1, text: '-- 1 of 1 --', page: 1 };
+      for (const joinLines of [false, true]) {
+        const result = await searchDocument(file, 'of', { joinLines, context: 5 });
+        expect(result.matches).toEqual([row]);
+        expect(result.context).toEqual([row]);
+      }
+      const info = await summarizeDocument(file, { focus: 'of' });
+      expect(info.wordCount).toBe(3);
+      expect(info.evidence).toEqual([row]);
     } finally {
       await rm(root, { recursive: true, force: true });
     }
@@ -319,7 +344,19 @@ describe('doc domain', () => {
         code: 'DOCUMENT_TEXT_UNAVAILABLE',
         fix: expect.stringContaining('OCR'),
       });
-      await Promise.all([summarizeDocument(text), summarizeDocument(text)]);
+      const grid = path.join(root, 'grid.pdf');
+      await writeFile(
+        grid,
+        createPdfFixture('Item', '50 650 220 100 re S 50 700 m 270 700 l S 160 650 m 160 750 l S')
+      );
+      const [report, emptyGrid] = await Promise.all([
+        extractDocumentTables(grid),
+        extractDocumentTables(empty),
+        summarizeDocument(text),
+        summarizeDocument(text),
+      ]);
+      expect(report.tables).toMatchObject([{ page: 1, headers: ['Item', ''], rows: [['', '']] }]);
+      expect(emptyGrid.tables).toEqual([]);
       expect(keys.map((key) => ({ had: key in globalThis, value: globalThis[key] }))).toEqual(
         before
       );
@@ -362,6 +399,9 @@ describe('doc domain', () => {
     await writeFile(docxPath, 'not a docx', 'utf8');
 
     try {
+      await expect(extractDocumentTables(pdfPath)).rejects.toMatchObject({
+        code: 'DOCUMENT_READ_FAILED',
+      });
       await expect(summarizeDocument(pdfPath)).rejects.toThrow('Could not read document.');
       await expect(summarizeDocument(docxPath)).rejects.toThrow('Could not read document.');
     } finally {
@@ -557,5 +597,36 @@ it('derives HTML structure from elements and preserves preformatted content duri
     expect((await extractDocument(roundtrip)).headings).toEqual(['Rotating machinery']);
   } finally {
     await rm(root, { recursive: true, force: true });
+  }
+});
+
+it('captures one query for a long overlapping term and its report while reading', async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'zw-word-'));
+  try {
+    const file = path.join(dir, 'long.txt');
+    const token = 'ab'.repeat(15000);
+    await writeFile(file, 'ab'.repeat(100000) + '\n' + token);
+    const options = { wholeWord: true, focus: token, context: 1 };
+    const found = searchDocument(file, token, options);
+    const summary = summarizeDocument(file, options);
+    options.wholeWord = false;
+    options.focus = 'changed';
+    options.context = 0;
+    const result = await found;
+    const records = [...(await searchRecords(file, token, { wholeWord: true }))];
+    expect(records).toMatchObject([
+      { type: 'start', wholeWord: true },
+      { type: 'match', line: 2 },
+      { type: 'summary', matches: 1 },
+    ]);
+    expect(result.context?.length).toBe(2);
+    expect(result).toMatchObject({ wholeWord: true, matches: [{ line: 2, text: token }] });
+    expect(await summary).toMatchObject({
+      focus: token,
+      wholeWord: true,
+      evidence: [{ line: 2, text: token }],
+    });
+  } finally {
+    await rm(dir, { recursive: true, force: true });
   }
 });

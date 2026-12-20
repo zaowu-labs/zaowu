@@ -1,6 +1,6 @@
 {
   "name": "@zaowu-labs/cli",
-  "version": "1.4.0",
+  "version": "2.0.0",
   "description": "ZaoWu command-line interface",
   "type": "module",
   "license": "Apache-2.0",

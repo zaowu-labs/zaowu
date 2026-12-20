@@ -6,6 +6,10 @@
 structured file-write action. Shell and network execution remain blocked until
 the broader execution model below is implemented and verified.
 
+## Reading results and upgrading saved plans
+
+A successful run or preview returns only `executed`, `skipped` and `blocked` step receipts. A failed execution can also report `failed` and `not-run` in the error so a caller can identify completed writes before retrying. Reject saved plans using an earlier approval format before checking destinations or starting any step. Ask the caller to plan again from the original workflow.
+
 ## Current State
 
 - `message` steps can run only after confirmation.
@@ -111,3 +115,13 @@ names only runs during confirmed execution.
 
 Workflow files accept UTF-8 and BOM-marked UTF-16. Malformed input returns
 `WORKFLOW_PARSE_FAILED` before any decoded step is shown or run.
+
+## Failure recovery
+
+Execution stops on a failed write. A successful file is complete at its final
+name and no existing output is replaced. A filesystem that cannot publish by
+hard link must reject the operation. An execution failure includes step results
+in the human error or `error.receipts` in JSON. Preserve completed outputs, fix
+the cause, and preview a workflow containing only the remaining steps in the
+same directory. Never assume that an existing file represents successful work.
+Changing the ordered steps requires a new confirmation fingerprint.

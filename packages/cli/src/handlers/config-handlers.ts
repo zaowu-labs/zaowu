@@ -1,5 +1,6 @@
 import { diagnosticResult } from '../output.js';
 import {
+  prepareConfigWrite,
   findConfigPathOrThrow,
   getResolvedConfigValue,
   loadResolvedConfig,
@@ -95,19 +96,10 @@ export const handleConfigSet: DomainActionHandler = async (args, context) => {
   const key = requireTarget(args, 'zw config set');
   const value = requireSecondTarget(args, 'zw config set', 'value');
   const isGlobal = hasFlag(context.parsed, '--global');
-  // One options object for both the preview and the confirmed call: the
-  // fingerprint the user confirms is computed from the preview, so the two
-  // calls must be structurally unable to drift apart.
-  const setOptions = { cwd: context.cwd, global: isGlobal };
-  let inputContent: string | null = null;
-  const preferenceReads: string[] = [];
-  const preview = await setResolvedConfigValue(key, value, {
-    ...setOptions,
-    onPreferenceRead: (file) => preferenceReads.push(file),
-    onInput: (content) => {
-      inputContent = content;
-    },
-  });
+  const { preview, preferenceReads, inputContent, physicalPath, confirm } =
+    await prepareConfigWrite((options) =>
+      setResolvedConfigValue(key, value, { cwd: context.cwd, global: isGlobal, ...options })
+    );
   const operationPlan = createOperationPlan({
     risk: 'medium',
     confirmationRequired: !context.yes,
@@ -117,6 +109,7 @@ export const handleConfigSet: DomainActionHandler = async (args, context) => {
       `new-value:${JSON.stringify(preview.newValue)}`,
       ...createContentOperationSubjects(preview.content),
       ...sourceSubjects(inputContent),
+      `physical-target:${physicalPath}`,
     ],
     reads: [preview.filePath, ...preferenceReads],
     writes: [preview.filePath],
@@ -124,14 +117,7 @@ export const handleConfigSet: DomainActionHandler = async (args, context) => {
   });
   assertOperationPlanFingerprint(context, operationPlan);
 
-  const updated = context.yes
-    ? await setResolvedConfigValue(key, value, {
-        ...setOptions,
-        yes: true,
-        expectedContent: preview.content,
-        expectedInputContent: inputContent,
-      })
-    : preview;
+  const updated = context.yes ? await confirm() : preview;
   const human = [
     'ZaoWu Config Set',
     '',
@@ -169,22 +155,15 @@ export const handleConfigSet: DomainActionHandler = async (args, context) => {
 };
 
 export const handleConfigMigrate: DomainActionHandler = async (_args, context) => {
-  const migrateOptions = { cwd: context.cwd };
-  let inputContent: string | null = null;
-  const preferenceReads: string[] = [];
-  const preview = await migrateResolvedConfig({
-    ...migrateOptions,
-    onPreferenceRead: (file) => preferenceReads.push(file),
-    onInput: (content) => {
-      inputContent = content;
-    },
-  });
+  const { preview, preferenceReads, inputContent, physicalPath, confirm } =
+    await prepareConfigWrite((options) => migrateResolvedConfig({ cwd: context.cwd, ...options }));
   const operationPlan = createOperationPlan({
     risk: 'medium',
     confirmationRequired: preview.changed && !context.yes,
     subjects: [
       `config:${preview.filePath}`,
       ...sourceSubjects(inputContent),
+      `physical-target:${physicalPath}`,
       ...(preview.changed ? createContentOperationSubjects(preview.content) : []),
     ],
     reads: [preview.filePath, ...preferenceReads],
@@ -193,15 +172,7 @@ export const handleConfigMigrate: DomainActionHandler = async (_args, context) =
   });
   assertOperationPlanFingerprint(context, operationPlan);
 
-  const migrated =
-    context.yes && preview.changed
-      ? await migrateResolvedConfig({
-          ...migrateOptions,
-          yes: true,
-          expectedContent: preview.content,
-          expectedInputContent: inputContent,
-        })
-      : preview;
+  const migrated = context.yes && preview.changed ? await confirm() : preview;
   const human = [
     'ZaoWu Config Migrate',
     '',

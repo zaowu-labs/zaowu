@@ -9,6 +9,9 @@ contracts consistent across its nine domains.
 - All 11 public packages release together from the canonical repository.
 - Eight CI jobs cover Ubuntu, Windows, Apple Silicon macOS, and Intel macOS on
   Node 20.19 and Node 24.
+- Ubuntu on Node 24 runs `python3 -B -S scripts/evaluation/difference_check.py`
+  after the build. It checks guard changes and original text positions in
+  generated document and table comparisons, using Git and Python's standard library.
 - Release checks build and inspect the actual compiled tarballs and install the
   packed CLI. Public packages use protected npm Trusted Publishing and provenance.
 - macOS CI also uses npm with a temporary global prefix and an empty cache. It
@@ -38,6 +41,11 @@ and [composed jobs](experience/ZW_COMPOSED_JOBS.md).
   reads during a confirmed command.
 
 ## Next maintenance priorities
+
+The [operation consistency checks](experience/ZW_OPERATION_CONSISTENCY.md)
+run as part of `pnpm verify:smoke` after building. They inject failures in
+temporary directories, including a short write, a competing writer and
+a newly discovered configuration file. The [architecture review](reviews/2026-12-13-architecture.md) records regression coverage and local measurements.
 
 The [December CLI workflow review](reviews/2026-12-02-cli-workflows.md) records
 the local pipeline, spreadsheet, Git and workflow improvements in the working

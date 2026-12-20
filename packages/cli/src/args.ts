@@ -3,7 +3,7 @@ import { BOOLEAN_OPTIONS, VALUE_OPTIONS } from './option-registry.js';
 export interface ParsedArgs {
   positionals: string[];
   flags: ReadonlySet<string>;
-  values: ReadonlyMap<string, string>;
+  values: ReadonlyMap<string, readonly string[]>;
   missingValues: readonly string[];
   options: ReadonlySet<string>;
   assignedBooleans: readonly string[];
@@ -14,7 +14,12 @@ const FLAGS_WITH_VALUES: ReadonlySet<string> = new Set(VALUE_OPTIONS);
 export const parseArgs = (args: readonly string[]): ParsedArgs => {
   const positionals: string[] = [];
   const flags = new Set<string>();
-  const values = new Map<string, string>();
+  const values = new Map<string, string[]>();
+  function append(name: string, value: string) {
+    const list = values.get(name);
+    if (list) list.push(value);
+    else values.set(name, [value]);
+  }
   const missingValues: string[] = [];
   const options = new Set<string>();
   const assignedBooleans: string[] = [];
@@ -45,7 +50,7 @@ export const parseArgs = (args: readonly string[]): ParsedArgs => {
 
       if (FLAGS_WITH_VALUES.has(key)) {
         if (val) {
-          values.set(key, val);
+          append(key, val);
         } else {
           missingValues.push(key);
         }
@@ -66,7 +71,7 @@ export const parseArgs = (args: readonly string[]): ParsedArgs => {
         args[index + 1] !== '-h' &&
         args[index + 1] !== '-V'
       ) {
-        values.set(arg, args[index + 1]);
+        append(arg, args[index + 1]);
         index += 1;
       } else {
         missingValues.push(arg);
@@ -90,4 +95,7 @@ export const parseArgs = (args: readonly string[]): ParsedArgs => {
 export const hasFlag = (parsed: ParsedArgs, flag: string): boolean => parsed.flags.has(flag);
 
 export const getValue = (parsed: ParsedArgs, name: string): string | undefined =>
-  parsed.values.get(name);
+  parsed.values.get(name)?.at(-1);
+
+export const getValues = (parsed: ParsedArgs, name: string): readonly string[] =>
+  parsed.values.get(name) ?? [];

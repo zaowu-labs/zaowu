@@ -38,3 +38,9 @@ Safety:
 - Configuration discovery stops at a local config file or link. A read error
   there must be fixed before an edit can proceed. Reads validate UTF-8 and
   proposed writes must fit the same one MiB limit as subsequent reads.
+
+Use `loadResolvedConfig(cwd)` for file-based configuration. When using
+`mergeConfigs(global, project)`, pass the original `parseConfig` result so
+omitted fields can inherit global settings. A fully materialized JSON copy
+contains explicit defaults and no longer carries field-presence information.
+Confirmed edits verify both the path and the original file state.

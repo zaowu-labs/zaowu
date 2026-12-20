@@ -38,3 +38,19 @@ Safety:
   treats them as distinct. The run removes the probe and creates each output
   exclusively. Preview creates no files or directories.
   Filesystem failures during execution can still leave earlier outputs in place.
+
+## Upgrading saved workflows
+
+For a preview created by an earlier release, run `zw auto run workflow.yml --json` again from the original workflow. Review the new steps and destinations before confirming. In Node.js build a new plan with `planWorkflowFile`. A confirmed `runWorkflowPlan` snapshots the supplied plan, checks its steps and current approval format, then checks the output destinations. A stale plan returns `OPERATION_PLAN_MISMATCH` before the first step. Keep the workflow and the approval in trusted storage. The checks cannot authenticate the origin of a plan supplied by an external caller.
+
+A resolved `AutomationRunResult` contains `AutomationExecutionReceipt` entries with `executed`, `skipped` or `blocked`. During an interrupted execution, handle `WorkflowExecutionError.receipts` as `WorkflowErrorReceipt[]`. The latter also permits `failed` and `not-run`. A validation error before execution has no step results.
+
+## Recovering from an interrupted run
+
+Run `zw auto run workflow.yml --json` to preview. On failure during execution,
+inspect `error.receipts` on stderr. If step one created a file and step two
+ran out of space, keep the first file and free disk space. Check its path and
+contents before removing the completed step from a separate copy of the
+workflow in the same directory. Preview that copy, review the new plan, and
+confirm using its new fingerprint. A retry never silently skips an existing
+output. Publishing a new file requires hard-link support in the destination.

@@ -1,10 +1,11 @@
-import { lstat, writeFile } from 'node:fs/promises';
+import { lstat } from 'node:fs/promises';
 import path from 'node:path';
 import { CONFIG_FILE_NAMES, getDefaultConfigContent } from '@zaowu-labs/config';
 import {
   assertOperationPlanFingerprint,
   createContentOperationSubjects,
   createOperationPlan,
+  publishTextFile,
   ZaoWuError,
 } from '@zaowu-labs/core';
 import { getValue, hasFlag, type ParsedArgs } from './args.js';
@@ -13,7 +14,7 @@ import { formatOperationPlan } from './handler-utils.js';
 import { createResult } from './output.js';
 import type { CliExecutionOptions, CliResult } from './types.js';
 
-export const DEFAULT_CONFIG_FILE_NAME = 'zw.yml';
+import { DEFAULT_CONFIG_FILE_NAME } from './constants.js';
 
 const assertNoLocalConfig = async (cwd: string): Promise<void> => {
   for (const name of CONFIG_FILE_NAMES) {
@@ -105,7 +106,7 @@ export const handleInit = async (
   );
 
   try {
-    await writeFile(configPath, content, { encoding: 'utf8', flag: 'wx' });
+    await publishTextFile(configPath, content, { mode: 0o600 });
   } catch {
     throw new ZaoWuError({
       code: 'CONFIG_WRITE_FAILED',

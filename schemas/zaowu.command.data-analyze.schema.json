@@ -18,6 +18,11 @@
     "filePath": {
       "type": "string"
     },
+    "headerRows": { "type": "integer", "minimum": 2, "maximum": 250001 },
+    "mergedHeader": {
+      "type": "string",
+      "pattern": "^[A-Z]{1,3}[1-9][0-9]{0,6}:[A-Z]{1,3}[1-9][0-9]{0,6}$"
+    },
     "sheetName": {
       "type": "string"
     },
@@ -62,6 +67,955 @@
         "minimum": 1
       },
       "description": "Counts excluded for loss of precision or numeric range. Omitted when empty. These cells also count toward nonNumericCount on reported columns."
+    },
+    "quality": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["recordCount", "missingByColumn", "duplicateCount", "duplicateRecords"],
+      "properties": {
+        "recordCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "missingByColumn": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "duplicateCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "duplicateRecords": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "maxItems": 10,
+          "uniqueItems": true
+        }
+      }
+    },
+    "distributions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "column",
+          "q1",
+          "median",
+          "q3",
+          "outlierCount",
+          "outlierRecords",
+          "invalidRecords"
+        ],
+        "properties": {
+          "column": {
+            "type": "string"
+          },
+          "q1": {
+            "type": "number"
+          },
+          "median": {
+            "type": "number"
+          },
+          "q3": {
+            "type": "number"
+          },
+          "outlierCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "outlierRecords": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "maxItems": 10,
+            "uniqueItems": true
+          },
+          "invalidRecords": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "maxItems": 10,
+            "uniqueItems": true
+          },
+          "sampleStandardDeviation": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "grouping": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["metric", "column", "excluded", "groups", "exclusions", "excludedRecords"],
+      "properties": {
+        "metric": {
+          "type": "string"
+        },
+        "column": {
+          "type": "string"
+        },
+        "excluded": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "groups": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/point"
+          },
+          "maxItems": 200
+        },
+        "exclusions": {
+          "$ref": "#/$defs/exclusions"
+        },
+        "excludedRecords": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "maxItems": 10,
+          "uniqueItems": true
+        },
+        "weight": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "trend": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "metric",
+        "column",
+        "excluded",
+        "points",
+        "direction",
+        "exclusions",
+        "excludedRecords"
+      ],
+      "properties": {
+        "metric": {
+          "type": "string"
+        },
+        "column": {
+          "type": "string"
+        },
+        "excluded": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "points": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/point"
+          },
+          "maxItems": 3660
+        },
+        "direction": {
+          "enum": ["up", "down", "flat", "insufficient"]
+        },
+        "exclusions": {
+          "$ref": "#/$defs/exclusions"
+        },
+        "excludedRecords": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "maxItems": 10,
+          "uniqueItems": true
+        },
+        "byGroup": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "column",
+            "firstDay",
+            "lastDay",
+            "groups",
+            "missingLabels",
+            "comparison",
+            "mixChanged",
+            "fixedMixLastAverage",
+            "reversal"
+          ],
+          "properties": {
+            "column": {
+              "type": "string"
+            },
+            "firstDay": {
+              "type": "string"
+            },
+            "lastDay": {
+              "type": "string"
+            },
+            "groups": {
+              "type": "array",
+              "maxItems": 200,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["key", "first", "last", "direction"],
+                "properties": {
+                  "key": {
+                    "type": "string"
+                  },
+                  "first": {
+                    "$ref": "#/$defs/endpoint"
+                  },
+                  "last": {
+                    "$ref": "#/$defs/endpoint"
+                  },
+                  "direction": {
+                    "enum": ["up", "down", "flat", "insufficient"]
+                  },
+                  "difference": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            "missingLabels": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["first", "last"],
+              "properties": {
+                "first": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "last": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "comparison": {
+              "enum": ["complete", "missingLabels", "changedGroups"]
+            },
+            "mixChanged": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "fixedMixLastAverage": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "reversal": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "effects": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["withinGroups", "mix"],
+              "properties": {
+                "withinGroups": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "mix": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "change": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "difference",
+            "relativePercent",
+            "elapsedDays",
+            "missingDays",
+            "highestDay",
+            "lowestDay"
+          ],
+          "properties": {
+            "difference": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "relativePercent": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "elapsedDays": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "missingDays": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "highestDay": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            },
+            "lowestDay": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            },
+            "percentUnavailable": {
+              "enum": ["zeroBaseline", "negativeBaseline", "outOfRange"]
+            }
+          },
+          "if": {
+            "properties": {
+              "relativePercent": {
+                "type": "null"
+              }
+            }
+          },
+          "then": {
+            "required": ["percentUnavailable"]
+          },
+          "else": {
+            "not": {
+              "required": ["percentUnavailable"]
+            }
+          }
+        },
+        "weight": {
+          "type": "string",
+          "minLength": 1
+        },
+        "rowDirection": {
+          "enum": ["up", "down", "flat", "insufficient"]
+        }
+      }
+    },
+    "correlation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "metric",
+        "column",
+        "excluded",
+        "pairs",
+        "coefficient",
+        "exclusions",
+        "excludedRecords"
+      ],
+      "properties": {
+        "metric": {
+          "type": "string"
+        },
+        "column": {
+          "type": "string"
+        },
+        "excluded": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "pairs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "coefficient": {
+          "type": ["number", "null"],
+          "minimum": -1,
+          "maximum": 1
+        },
+        "rankCoefficient": {
+          "type": ["number", "null"],
+          "minimum": -1,
+          "maximum": 1
+        },
+        "reason": {
+          "enum": ["constant", "insufficient"]
+        },
+        "exclusions": {
+          "$ref": "#/$defs/exclusions"
+        },
+        "excludedRecords": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "maxItems": 10,
+          "uniqueItems": true
+        }
+      }
+    },
+    "inputFormat": {
+      "enum": ["csv", "tsv", "json", "jsonl"]
+    },
+    "trace": {
+      "type": "object",
+      "required": ["items", "omittedExamples"],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["record", "reason", "location"],
+            "properties": {
+              "record": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "reason": {
+                "enum": [
+                  "duplicate",
+                  "outlier",
+                  "missing",
+                  "invalidNumber",
+                  "precision",
+                  "missingKey",
+                  "invalidKey",
+                  "missingWeight",
+                  "invalidWeight",
+                  "precisionWeight",
+                  "zeroWeight",
+                  "negativeWeight"
+                ]
+              },
+              "column": {
+                "type": "string"
+              },
+              "comparison": {
+                "enum": ["grouping", "trend", "correlation"]
+              },
+              "location": {
+                "$ref": "#/$defs/sourceLocation"
+              }
+            },
+            "additionalProperties": false
+          },
+          "maxItems": 50
+        },
+        "omittedExamples": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    },
+    "documentTable": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["format", "number"],
+      "properties": {
+        "format": {
+          "enum": ["markdown", "html", "docx", "pdf"]
+        },
+        "number": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "line": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "filledColumn": {
+          "type": "string",
+          "minLength": 1
+        },
+        "inferred": {
+          "const": true
+        },
+        "segments": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 200,
+          "items": {
+            "type": "object",
+            "required": ["number", "page", "firstRecord", "rowCount"],
+            "additionalProperties": false,
+            "properties": {
+              "number": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "page": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "firstRecord": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "rowCount": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "inferred": {
+                "const": true
+              }
+            }
+          }
+        },
+        "headerRows": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 500000
+        }
+      }
+    },
+    "sequence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["metric", "observations", "adjacentPairs", "lag1"],
+      "properties": {
+        "metric": {
+          "type": "string"
+        },
+        "observations": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "adjacentPairs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "lag1": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": -1,
+              "maximum": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reason": {
+          "enum": ["insufficient", "constant", "gaps"]
+        }
+      }
+    },
+    "mergedCells": {
+      "$ref": "https://schemas.zaowu.dev/zaowu.command.shared.schema.json#/$defs/mergedCells"
+    },
+    "headerAdjustments": {
+      "$ref": "https://schemas.zaowu.dev/zaowu.command.shared.schema.json#/$defs/headerAdjustments"
+    },
+    "cellEvidence": {
+      "$ref": "https://schemas.zaowu.dev/zaowu.command.shared.schema.json#/$defs/cellEvidence"
+    },
+    "filter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["inputRecords", "matchedRecords", "conditions", "examples"],
+      "properties": {
+        "inputRecords": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "matchedRecords": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "conditions": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 1024,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["column", "values"],
+            "properties": {
+              "column": {
+                "type": "string",
+                "minLength": 1
+              },
+              "values": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 1024,
+                "items": {
+                  "type": "string"
+                },
+                "uniqueItems": true
+              }
+            }
+          }
+        },
+        "examples": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 10,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["record"],
+            "properties": {
+              "record": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "location": {
+                "$ref": "#/$defs/sourceLocation"
+              }
+            }
+          }
+        }
+      }
+    },
+    "weighted": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "metric",
+        "column",
+        "count",
+        "average",
+        "rowAverage",
+        "weightSum",
+        "excluded",
+        "exclusions",
+        "excludedRecords"
+      ],
+      "properties": {
+        "metric": {
+          "type": "string",
+          "minLength": 1
+        },
+        "column": {
+          "type": "string",
+          "minLength": 1
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "average": {
+          "type": "number"
+        },
+        "rowAverage": {
+          "type": "number"
+        },
+        "weightSum": {
+          "anyOf": [
+            {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "excluded": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "exclusions": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "missingMetric",
+            "invalidMetric",
+            "missingWeight",
+            "invalidWeight",
+            "precisionWeight",
+            "zeroWeight",
+            "negativeWeight"
+          ],
+          "properties": {
+            "missingMetric": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "invalidMetric": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "missingWeight": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "invalidWeight": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "precisionWeight": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "zeroWeight": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "negativeWeight": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "excludedRecords": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "maxItems": 10,
+          "uniqueItems": true
+        }
+      }
+    }
+  },
+  "$defs": {
+    "exclusions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["missingMetric", "invalidMetric", "missingKey", "invalidKey"],
+      "properties": {
+        "missingMetric": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "invalidMetric": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "missingKey": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "invalidKey": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "excludedWeight": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "sourceLocation": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["kind", "start", "end"],
+          "properties": {
+            "kind": {
+              "const": "lines"
+            },
+            "start": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "end": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["kind", "row"],
+          "properties": {
+            "kind": {
+              "const": "sheet"
+            },
+            "column": { "type": "integer", "minimum": 1, "maximum": 16384 },
+            "row": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["kind", "index"],
+          "properties": {
+            "kind": {
+              "const": "json"
+            },
+            "index": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["kind", "table", "row"],
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "table"
+            },
+            "table": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "row": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "page": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "line": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "column": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        }
+      ]
+    },
+    "point": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "count", "average"],
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "average": {
+          "type": "number"
+        },
+        "rowAverage": {
+          "type": "number"
+        },
+        "weightSum": {
+          "anyOf": [
+            {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "endpoint": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["average", "count"],
+          "properties": {
+            "average": {
+              "type": "number"
+            },
+            "count": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "rowAverage": {
+              "type": "number"
+            },
+            "weightSum": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
     }
   }
 }

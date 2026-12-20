@@ -21,7 +21,7 @@
       "enum": ["ok", "preview"]
     },
     "source": {
-      "enum": ["staged", "working-tree"]
+      "enum": ["staged", "working-tree", "branch"]
     },
     "summary": {
       "$ref": "https://schemas.zaowu.dev/zaowu.command.shared.schema.json#/$defs/devChangeSummary"
@@ -75,6 +75,628 @@
     },
     "method": {
       "enum": ["heuristic", "ai-assisted", "echo"]
+    },
+    "impact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "files",
+        "consumers",
+        "changedSources",
+        "issues",
+        "omitted",
+        "incompleteConsumers",
+        "unresolvedRelativeImports",
+        "manifests",
+        "changedManifests",
+        "workspaceImports",
+        "unresolvedWorkspaceImports",
+        "incompleteFiles"
+      ],
+      "properties": {
+        "files": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "consumers": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "changedSources": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "issues": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["filePath", "line", "code", "kind", "sources"],
+            "properties": {
+              "filePath": {
+                "type": "string"
+              },
+              "line": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "code": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "kind": {
+                "enum": [
+                  "import",
+                  "arguments",
+                  "assignment",
+                  "property",
+                  "comparison",
+                  "declaration",
+                  "syntax",
+                  "nullability",
+                  "return"
+                ]
+              },
+              "sources": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1,
+                "uniqueItems": true
+              },
+              "column": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          },
+          "maxItems": 50
+        },
+        "omitted": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "incompleteConsumers": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unresolvedRelativeImports": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "manifests": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "changedManifests": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "workspaceImports": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unresolvedWorkspaceImports": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "incompleteFiles": {
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        },
+        "project": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "configs",
+            "changedConfigs",
+            "ignoredConfigs",
+            "aliasImports",
+            "unresolvedAliases",
+            "mappedOutputs"
+          ],
+          "properties": {
+            "configs": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "changedConfigs": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "ignoredConfigs": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "aliasImports": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "unresolvedAliases": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "mappedOutputs": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "standaloneChecks": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "directChecks": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "python": {
+          "type": "object",
+          "required": [
+            "files",
+            "changedSources",
+            "consumers",
+            "checkedCalls",
+            "skippedCalls",
+            "issues",
+            "omitted",
+            "incompleteConsumers",
+            "incompleteFiles"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "files": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "changedSources": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "consumers": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "checkedCalls": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "dynamicCallsChecked": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "skippedCalls": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "issues": {
+              "type": "array",
+              "maxItems": 50,
+              "items": {
+                "type": "object",
+                "required": ["filePath", "line", "column", "source", "kind"],
+                "additionalProperties": false,
+                "properties": {
+                  "filePath": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "line": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "column": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "source": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "dynamicArguments": {
+                    "const": true
+                  },
+                  "kind": {
+                    "enum": [
+                      "missing-argument",
+                      "unexpected-keyword",
+                      "multiple-values",
+                      "too-many-positional",
+                      "removed-export"
+                    ]
+                  }
+                }
+              }
+            },
+            "omitted": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "incompleteConsumers": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "incompleteFiles": {
+              "type": "array",
+              "maxItems": 10,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "skippedExamples": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 10,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["filePath", "line", "column", "reason"],
+                "properties": {
+                  "filePath": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "line": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "column": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "reason": {
+                    "enum": ["shadowed", "dynamicArguments", "unresolved"]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "untracked": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["included", "listedOnly"],
+          "properties": {
+            "included": {
+              "type": "array",
+              "maxItems": 2048,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "listedOnly": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "publicApi": {
+          "$ref": "#/$defs/publicApi"
+        }
+      }
+    },
+    "strictPassed": {
+      "type": "boolean"
+    },
+    "reviewChecks": {
+      "type": "object",
+      "required": ["warnings", "callerErrors", "incompleteConsumers"],
+      "properties": {
+        "warnings": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "callerErrors": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "incompleteConsumers": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "apiBreaks": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "apiGaps": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "dependentRequired": {
+        "apiBreaks": ["apiGaps"],
+        "apiGaps": ["apiBreaks"]
+      }
+    },
+    "range": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["baseRef", "baseCommit", "mergeBase", "headCommit"],
+      "properties": {
+        "baseRef": {
+          "type": "string",
+          "minLength": 1
+        },
+        "baseCommit": {
+          "type": "string",
+          "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"
+        },
+        "mergeBase": {
+          "type": "string",
+          "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"
+        },
+        "headCommit": {
+          "type": "string",
+          "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"
+        }
+      }
+    }
+  },
+  "dependentRequired": {
+    "strictPassed": ["reviewChecks"],
+    "reviewChecks": ["strictPassed"]
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "source": {
+            "const": "branch"
+          }
+        }
+      },
+      "then": {
+        "required": ["range"]
+      },
+      "else": {
+        "not": {
+          "required": ["range"]
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "apiLocation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["filePath", "line", "column"],
+      "properties": {
+        "filePath": {
+          "type": "string",
+          "minLength": 1
+        },
+        "line": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "column": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "publicApi": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "checkedEntries",
+        "checkedExports",
+        "checkedCallables",
+        "checkedTypes",
+        "checkedValues",
+        "issues",
+        "omitted",
+        "gaps",
+        "examples",
+        "entries"
+      ],
+      "properties": {
+        "checkedEntries": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "checkedExports": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "issues": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["entry", "kind", "before"],
+            "properties": {
+              "entry": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              },
+              "exportName": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              },
+              "kind": {
+                "enum": [
+                  "removed-entry",
+                  "removed-export",
+                  "lost-value",
+                  "lost-type",
+                  "call-arity",
+                  "construct-arity",
+                  "type-arity",
+                  "lost-member",
+                  "type-constraint",
+                  "type-input",
+                  "type-output",
+                  "value-type",
+                  "parameter-type",
+                  "return-type",
+                  "signature-type"
+                ]
+              },
+              "before": {
+                "$ref": "#/$defs/apiLocation"
+              },
+              "after": {
+                "$ref": "#/$defs/apiLocation"
+              },
+              "argumentCount": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "parameter": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "memberDeclarations": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 5,
+                "uniqueItems": true,
+                "items": { "$ref": "#/$defs/apiMemberDeclaration" }
+              },
+              "memberPath": {
+                "$ref": "#/$defs/apiMemberPath"
+              },
+              "additionalMemberPaths": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 4,
+                "uniqueItems": true,
+                "items": {
+                  "$ref": "#/$defs/apiMemberPath"
+                }
+              },
+              "memberPathsTruncated": {
+                "const": true
+              }
+            }
+          }
+        },
+        "omitted": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "gaps": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "examples": {
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["reason"],
+            "properties": {
+              "reason": {
+                "enum": [
+                  "no-public-entry",
+                  "ambiguous-package",
+                  "invalid-manifest",
+                  "unsupported-entry",
+                  "unresolved-entry",
+                  "incomplete-surface",
+                  "unknown-signature",
+                  "unknown-types",
+                  "limit"
+                ]
+              },
+              "entry": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              },
+              "exportName": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              },
+              "manifest": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "entries": {
+          "type": "array",
+          "maxItems": 512,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["entry", "before", "checkedExports"],
+            "properties": {
+              "entry": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              },
+              "before": {
+                "type": "string",
+                "minLength": 1
+              },
+              "after": {
+                "type": "string",
+                "minLength": 1
+              },
+              "checkedExports": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "typeEnvironment": {
+                "enum": ["es2022", "node20", "dom", "node20+dom"]
+              }
+            }
+          }
+        },
+        "checkedTypes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "checkedValues": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "checkedCallables": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "apiMemberDeclaration": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path"],
+      "anyOf": [{ "required": ["before"] }, { "required": ["after"] }],
+      "dependentRequired": { "beforeType": ["before"], "afterType": ["after"] },
+      "properties": {
+        "path": { "$ref": "#/$defs/apiMemberPath" },
+        "before": { "$ref": "#/$defs/apiLocation" },
+        "after": { "$ref": "#/$defs/apiLocation" },
+        "beforeType": { "$ref": "#/$defs/apiLocation" },
+        "afterType": { "$ref": "#/$defs/apiLocation" }
+      }
+    },
+    "apiMemberPath": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128
+      }
     }
   }
 }

@@ -4,7 +4,7 @@ import path from 'node:path';
 import JSZip from 'jszip';
 import * as XLSX from 'xlsx';
 import { afterEach, describe, expect, it } from 'vitest';
-import { assertWorkbookSize } from './input-limits';
+import { prepareWorkbook } from './workbook-archive';
 import {
   analyzeData,
   cleanData,
@@ -116,7 +116,7 @@ describe('real bounded data inputs', () => {
       compression: 'DEFLATE',
       compressionOptions: { level: 1 },
     });
-    await expect(assertWorkbookSize(buffer)).rejects.toMatchObject({
+    await expect(prepareWorkbook(buffer, 'large.xlsx')).rejects.toMatchObject({
       code: 'DATA_INPUT_TOO_LARGE',
     });
   }, 20_000);
@@ -217,4 +217,74 @@ it('lets readers sample, classify and export formatted spreadsheet cells', async
   expect((await analyzeData(input, options)).numericColumns).toEqual([]);
   const csv = await file('orders.csv', 'order\n7\n');
   await expect(inspectData(csv, options)).rejects.toMatchObject({ code: 'OPTION_VALUE_INVALID' });
+});
+
+async function workbookParts() {
+  const book = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(
+    book,
+    XLSX.utils.aoa_to_sheet([
+      ['id', 'reading'],
+      ['样例🌟�', 42],
+    ]),
+    '结果'
+  );
+  return JSZip.loadAsync(XLSX.write(book, { type: 'buffer', bookType: 'xlsx', bookSST: true }));
+}
+it.each(['le', 'be'])(
+  'preserves UTF-16%s names, shared strings and worksheet rows',
+  async (order) => {
+    const zip = await workbookParts();
+    for (const part of ['xl/workbook.xml', 'xl/sharedStrings.xml', 'xl/worksheets/sheet1.xml']) {
+      const xml = (await zip.file(part)!.async('text')).replace(
+        /encoding="UTF-8"/i,
+        'encoding="UTF-16"'
+      );
+      const bytes = Buffer.from('\ufeff' + xml, 'utf16le');
+      zip.file(part, order === 'le' ? bytes : bytes.swap16());
+    }
+    zip.file('xl/media/image.png', Buffer.from([0xff, 0, 0xfe]));
+    const path = await file('unicode.xlsx', await zip.generateAsync({ type: 'nodebuffer' }));
+    expect((await listSheets(path)).sheets).toEqual(['结果']);
+    expect((await sampleData(path)).rows).toEqual([{ id: '样例🌟�', reading: '42' }]);
+  }
+);
+it.each(['xl/worksheets/sheet1.xml', 'xl/sharedStrings.xml', 'xl/_rels/workbook.xml.rels'])(
+  'fails closed on invalid bytes in %s',
+  async (part) => {
+    const zip = await workbookParts();
+    const data = await zip.file(part)!.async('nodebuffer');
+    zip.file(part, Buffer.concat([data, Buffer.from([0xc2])]));
+    const path = await file('invalid.xlsx', await zip.generateAsync({ type: 'nodebuffer' }));
+    await expect(sampleData(path, { rows: 1 })).rejects.toMatchObject({
+      code: 'DATA_READ_FAILED',
+      why: expect.stringContaining(part),
+      fix: expect.stringContaining('UTF-8'),
+    });
+  }
+);
+
+it('checks XML text across the archive before listing or selecting sheets', async () => {
+  const book = XLSX.utils.book_new();
+  for (const name of ['First', 'Second'])
+    XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([['id'], ['A']]), name);
+  const zip = await JSZip.loadAsync(XLSX.write(book, { type: 'buffer', bookType: 'xlsx' }));
+  const original = await zip.generateAsync({ type: 'nodebuffer' });
+  expect(await prepareWorkbook(original, 'valid.xlsx')).toBe(original);
+  const name = 'xl/worksheets/sheet2.xml';
+  zip.file(name, (await zip.file(name)!.async('text')).replace('>A<', '>A\u000b<'));
+  const path = await file('second.xlsx', await zip.generateAsync({ type: 'nodebuffer' }));
+  for (const check of [() => listSheets(path), () => sampleData(path, { sheet: 'First' })]) {
+    await expect(check()).rejects.toMatchObject({ code: 'DATA_READ_FAILED' });
+  }
+});
+
+it('does not print arbitrary archive entry names when diagnosing a bad workbook', async () => {
+  const zip = await workbookParts();
+  zip.file('customXml/internal-notes.xml', Buffer.from([0xff]));
+  const path = await file('damaged.xlsx', await zip.generateAsync({ type: 'nodebuffer' }));
+  await expect(sampleData(path)).rejects.toMatchObject({
+    code: 'DATA_READ_FAILED',
+    why: expect.stringMatching(/^(?!.*internal-notes).*damaged\.xlsx/),
+  });
 });

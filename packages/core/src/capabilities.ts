@@ -30,7 +30,7 @@ export const createCapabilityLedger = (
 });
 
 export type OperationRisk = 'low' | 'medium' | 'high';
-export type OperationPlanFingerprintAlgorithm = 'sha256-v1';
+export type OperationPlanFingerprintAlgorithm = 'sha256-v2';
 
 export interface OperationPlan {
   schemaVersion: 1;
@@ -48,6 +48,11 @@ export interface OperationPlan {
   fingerprint: string;
 }
 
+/** A persisted plan can be inspected, but only a current one can be confirmed. */
+export type SavedOperationPlan = Omit<OperationPlan, 'fingerprintAlgorithm'> & {
+  fingerprintAlgorithm: OperationPlanFingerprintAlgorithm | 'sha256-v1';
+};
+
 export type OperationPlanOverrides = Partial<
   Omit<OperationPlan, 'schemaVersion' | 'fingerprintAlgorithm' | 'fingerprint'>
 >;
@@ -57,22 +62,23 @@ type OperationPlanFingerprintInput = Omit<
   'confirmationRequired' | 'fingerprintAlgorithm' | 'fingerprint'
 >;
 
-const OPERATION_PLAN_FINGERPRINT_ALGORITHM: OperationPlanFingerprintAlgorithm = 'sha256-v1';
+const OPERATION_PLAN_FINGERPRINT_ALGORITHM: OperationPlanFingerprintAlgorithm = 'sha256-v2';
 
 const stableOperationPlanInput = (plan: OperationPlanFingerprintInput): string => {
   const sortArray = (arr: readonly string[]): string[] => [...arr].sort();
 
   return JSON.stringify({
+    algorithm: OPERATION_PLAN_FINGERPRINT_ALGORITHM,
     schemaVersion: plan.schemaVersion,
     risk: plan.risk,
     subjects: sortArray(plan.subjects),
     reads: sortArray(plan.reads),
     writes: sortArray(plan.writes),
     deletes: sortArray(plan.deletes),
-    executes: sortArray(plan.executes),
+    executes: plan.executes,
     network: sortArray(plan.network),
     secrets: sortArray(plan.secrets),
-    notes: sortArray(plan.notes),
+    // Presentation text is deliberately excluded. Bind authorization in subjects.
   });
 };
 
@@ -110,6 +116,45 @@ export const createOperationPlan = (overrides: OperationPlanOverrides = {}): Ope
   };
 };
 
+function isCurrentPlan(plan: SavedOperationPlan): plan is OperationPlan {
+  try {
+    if (
+      plan?.schemaVersion !== 1 ||
+      plan.fingerprintAlgorithm !== OPERATION_PLAN_FINGERPRINT_ALGORITHM ||
+      !['low', 'medium', 'high'].includes(plan.risk) ||
+      typeof plan.confirmationRequired !== 'boolean'
+    )
+      return false;
+    // Saved JSON is outside TypeScript's guarantees. Validate the original
+    // fields before any list is copied or sorted.
+    for (const list of [
+      plan.subjects,
+      plan.reads,
+      plan.writes,
+      plan.deletes,
+      plan.executes,
+      plan.network,
+      plan.secrets,
+      plan.notes,
+    ]) {
+      if (!Array.isArray(list)) return false;
+      for (const entry of list) if (typeof entry !== 'string') return false;
+    }
+    return plan.fingerprint === fingerprintOperationPlan(plan);
+  } catch {
+    return false;
+  }
+}
+
+// A verifier only constructs this one error. Other codes can evolve
+// independently in the caller's copy of core.
+type MismatchError = new (options: {
+  code: 'OPERATION_PLAN_MISMATCH';
+  message: string;
+  why: string;
+  fix: string;
+}) => Error;
+
 /**
  * Shared assertion used by the CLI for sensitive commands that accept
  * --plan-fingerprint + --yes.
@@ -119,15 +164,32 @@ export const createOperationPlan = (overrides: OperationPlanOverrides = {}): Ope
  */
 export const assertOperationPlanFingerprint = (
   expectedFingerprint: string | undefined,
-  operationPlan: OperationPlan,
+  operationPlan: SavedOperationPlan,
   shouldCheck: boolean,
-  ZaoWuErrorCtor: typeof import('./errors.js').ZaoWuError
+  ZaoWuErrorCtor: MismatchError
 ): void => {
-  if (!shouldCheck || !expectedFingerprint) {
-    return;
+  if (!shouldCheck) return;
+  // A saved plan and its supplied fingerprint may both belong to an old
+  // release. Verify the supplied plan itself before comparing approvals.
+  if (!isCurrentPlan(operationPlan)) {
+    throw new ZaoWuErrorCtor({
+      code: 'OPERATION_PLAN_MISMATCH',
+      message: 'This operation plan is outdated or has changed.',
+      why: 'The saved plan does not match the current approval format and operations.',
+      fix: 'Generate a fresh preview from the original input and confirm the new plan.',
+    });
   }
-
-  const expected = expectedFingerprint.trim().toLowerCase();
+  if (expectedFingerprint === undefined) return;
+  const expected =
+    typeof expectedFingerprint === 'string' ? expectedFingerprint.trim().toLowerCase() : '';
+  if (!/^[0-9a-f]{64}$/.test(expected)) {
+    throw new ZaoWuErrorCtor({
+      code: 'OPERATION_PLAN_MISMATCH',
+      message: 'Operation plan fingerprint does not match.',
+      why: 'The supplied confirmation must contain exactly 64 hexadecimal characters.',
+      fix: 'Generate a fresh preview and use its complete operationPlan.fingerprint value.',
+    });
+  }
 
   if (expected === operationPlan.fingerprint) {
     return;

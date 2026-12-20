@@ -8,12 +8,25 @@ const rootSummaries: Record<string, string> = {
   doctor: 'Check installation and environment health',
 };
 
-export const commandGuide = (key: string) => {
+const exampleLine = (key: string, args: readonly string[]) =>
+  formatCommandLine(['zw', ...key.split(':'), ...args]);
+
+export const commandExamples = (key: string) => {
+  const entry = COMMAND_CATALOG[key];
+  return [entry.exampleArgs, ...entry.tasks.map((task) => task.args)].map((args) =>
+    exampleLine(key, args)
+  );
+};
+
+export const commandGuide = (key: string, query = '') => {
   const entry = COMMAND_CATALOG[key];
   const args = key.split(':');
   return {
     command: 'zw ' + args.join(' '),
-    example: formatCommandLine(['zw', ...args, ...entry.exampleArgs]),
+    example: exampleLine(
+      key,
+      entry.tasks.find((task) => task.query.test(query))?.args ?? entry.exampleArgs
+    ),
     helpCommand: 'zw help ' + args.join(' '),
     options: COMMAND_OPTIONS[key],
     summaryZh: entry.summaryZh,
@@ -53,14 +66,15 @@ export const searchHelp = (query: string, scope?: string) => {
   const matches = candidates
     .filter((c) => !scope || c.domain === scope)
     .flatMap(({ key, summary }) => {
-      const guide = commandGuide(key);
+      const guide = commandGuide(key, normalized);
       const name = guide.command.slice(3);
       const description = normalize(summary + ' ' + guide.summaryZh);
       const secondary = normalize(
         [COMMAND_CATALOG[key].keywords, guide.example, ...guide.options].join(' ')
       );
       if (!terms.length) return [];
-      let score = 0;
+      // A task-specific example is a stronger match than a shared option.
+      let score = COMMAND_CATALOG[key].tasks.some((task) => task.query.test(normalized)) ? 1 : 0;
       for (const term of terms) {
         if (name.split(' ').includes(term)) score += 7;
         else if (description.includes(term)) score += 4;

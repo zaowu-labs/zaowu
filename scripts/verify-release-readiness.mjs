@@ -42,6 +42,24 @@ assert(
 );
 assert(rootPackage.license === 'Apache-2.0', 'Root license must be Apache-2.0.');
 
+// Copyable install commands should stay in sync with the release being packed.
+for (const guide of ['README.md', 'packages/cli/README.md', 'docs/GETTING_STARTED.md']) {
+  const text = await readText(`Missing ${guide}.`, guide);
+  const versions = [...text.matchAll(/@zaowu-labs\/cli@([0-9A-Za-z.-]+)/g)];
+  assert(
+    versions.length && versions.every((match) => match[1] === rootPackage.version),
+    `${guide} must use @zaowu-labs/cli@${rootPackage.version} in its installation instructions.`
+  );
+  for (const command of ['npm install -g', 'npx']) {
+    assert(
+      text.includes(
+        `${command} --allow-remote=all ${command === 'npx' ? '--package ' : ''}@zaowu-labs/cli@${rootPackage.version}`
+      ),
+      `${guide} must document the npm 12 ${command} command.`
+    );
+  }
+}
+
 const releasePolicy = await readText(
   'Release policy must be documented before release work.',
   'docs',

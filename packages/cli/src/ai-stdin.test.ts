@@ -27,6 +27,31 @@ describe('zw ai ask --stdin', () => {
     });
   });
 
+  it('keeps split string characters and approval fingerprints identical to the byte stream', async () => {
+    const text = '文档🧪\n';
+    const run = (chunks: (string | Buffer)[]) =>
+      executeCli([...args, '--provider', 'echo'], { stdin: Readable.from(chunks) });
+    const whole = await run([Buffer.from(text)]);
+    const split = await run(text.split(''));
+    expect(split.exitCode).toBe(0);
+    const original = JSON.parse(whole.stdout);
+    expect(original.operationPlan.fingerprint).toBeTruthy();
+    expect(JSON.parse(split.stdout)).toMatchObject({
+      output: expect.stringContaining(text),
+      operationPlan: { fingerprint: original.operationPlan.fingerprint },
+    });
+  });
+
+  it('rejects unmatched text surrogates before contacting a provider', async () => {
+    const fetcher = vi.spyOn(globalThis, 'fetch');
+    const result = await executeCli([...args, '--provider', 'ollama', '--yes'], {
+      stdin: Readable.from(['valid', '\ud800']),
+    });
+    expect(result.exitCode).toBe(1);
+    expect(JSON.parse(result.stderr).error.code).toBe('AI_INPUT_STDIN_READ_FAILED');
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
   it('reads only when the option is present and supports a pipe without a prompt', async () => {
     const source = stdin('piped context');
     const promptOnly = await executeCli(['ai', 'ask', 'prompt', '--provider', 'echo', '--json'], {

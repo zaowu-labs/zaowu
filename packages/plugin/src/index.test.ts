@@ -1,3 +1,4 @@
+import { PLUGIN_DOMAIN as metadata } from './domain.js';
 import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -13,6 +14,12 @@ import {
 describe('plugin domain', () => {
   it('declares plugin workflow commands', () => {
     expect(PLUGIN_DOMAIN.name).toBe('plugin');
+    expect(PLUGIN_DOMAIN).toBe(metadata);
+    expect(metadata.capabilities).toMatchObject({
+      readsFiles: true,
+      writesFiles: true,
+      usesNetwork: false,
+    });
     expect(PLUGIN_DOMAIN.commands.map((command) => command.name)).toEqual([
       'list',
       'install',

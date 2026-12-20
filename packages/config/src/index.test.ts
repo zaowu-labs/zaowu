@@ -576,3 +576,14 @@ it.each(['zw.yml', 'zaowu.config.json'])(
     }
   }
 );
+
+it('retains inherited fields in sparse parsed layers and honors explicit defaults', () => {
+  const global = parseConfig('defaults: {output: json}\npaths: {cache: custom, workspace: work}\n');
+  const local = parseConfig('project: {name: mine}\n');
+  expect(mergeConfigs(global, local)).toEqual({ ...global, project: { name: 'mine' } });
+  const explicit = parseConfig('defaults: {output: human}\npaths: {workspace: .}\n');
+  expect(mergeConfigs(global, explicit)).toMatchObject({
+    defaults: { output: 'human' },
+    paths: { workspace: '.', cache: 'custom' },
+  });
+});
