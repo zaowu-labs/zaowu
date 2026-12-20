@@ -18,6 +18,7 @@ All 11 public packages now use version 2.0.0. [Read the migration guide](docs/UP
 
 ### Detailed changes
 
+- Compare Windows short paths and expanded paths consistently when reviewing untracked sources. Keep rejecting directories outside the reported working tree.
 - Report invalid or missing CLI version metadata with reinstall guidance. A damaged installation previously reported a fixed older version.
 - Follow public field changes across exports with `zw dev review --public-api`. Inspect both declaration locations and direct type aliases. A removed optional property and a separate assignment failure can now produce two findings on the same export.
 - Pass old saved plans to the verification API and receive a migration error on confirmation. Malformed plans and blank approval strings now fail validation. Generate a new preview before confirming.

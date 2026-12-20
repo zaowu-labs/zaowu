@@ -22,6 +22,11 @@ function fail(why: string): never {
     fix: `Use regular UTF-8 files within the repository and the ${maxFiles}-file, 8 MiB snapshot limits. Retry after edits stop, or omit --include-untracked to list names only.`,
   });
 }
+// Git for Windows can expand an 8.3 TEMP path while Node's JavaScript
+// realpath preserves its short spelling. Resolve both directories with
+// the same native Windows lookup before testing their relationship.
+const canonicalPath = process.platform === 'win32' ? realpathSync.native : realpathSync;
+
 function readSource(root: string, name: string, remaining: number) {
   const parts = name.split('/');
   if (
@@ -46,7 +51,7 @@ function readSource(root: string, name: string, remaining: number) {
       now.size !== stat.size ||
       now.mtimeNs !== stat.mtimeNs ||
       now.ctimeNs !== stat.ctimeNs ||
-      realpathSync(target) !== target
+      canonicalPath(target) !== target
     )
       fail('A source changed while it was being read.');
   };
@@ -91,8 +96,8 @@ export function includeUntracked(
   const top = runGit(runner, ['rev-parse', '--show-toplevel'], cwd).replace(/\r?\n$/, '');
   try {
     if (!path.isAbsolute(top)) fail('Git did not return the working tree root.');
-    const root = realpathSync(top);
-    const relative = path.relative(root, realpathSync(cwd));
+    const root = canonicalPath(top);
+    const relative = path.relative(root, canonicalPath(cwd));
     if (path.isAbsolute(relative) || relative.split(path.sep)[0] === '..')
       fail('The current folder is outside the reported working tree.');
     let remaining = maxBytes;

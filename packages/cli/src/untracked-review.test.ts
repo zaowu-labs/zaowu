@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { it, expect, beforeEach, afterEach } from 'vitest';
 import { executeCli } from './run.js';
+import { runSystemCommand } from './system-command.js';
 
 let root: string;
 const git = (...args: string[]) =>
@@ -59,6 +60,32 @@ it('compares new direct callers once from a nested directory without writing the
   expect(report.diffHunks).toHaveLength(2);
   expect(await readFile(index)).toEqual(before);
   expect(await readdir(objects, { recursive: true })).toEqual(paths);
+});
+
+it('accepts a directory alias for the working tree and rejects a different physical root', async () => {
+  const parent = await mkdtemp(join(tmpdir(), 'zw-repo-identity-'));
+  const alias = join(parent, 'my checkout');
+  try {
+    await symlink(root, alias, process.platform === 'win32' ? 'junction' : 'dir');
+    await put('src/addition.ts', 'export const x = 1;\n');
+    const review = (top: string) =>
+      executeCli(['dev', 'review', ...include, '--json'], {
+        cwd: join(alias, 'src'),
+        commandRunner: (name, args, options) =>
+          name === 'git' && args.includes('--show-toplevel')
+            ? top + '\r\n'
+            : runSystemCommand(name, args, options),
+      });
+    const same = await review(root);
+    expect(same.stderr).toBe('');
+    expect(JSON.parse(same.stdout).impact.untracked.included).toEqual(['src/addition.ts']);
+    const other = await review(parent);
+    expect(other.exitCode).toBe(1);
+    expect(other.stdout).toBe('');
+    expect(JSON.parse(other.stderr).error.why).toContain('outside the reported working tree');
+  } finally {
+    await rm(parent, { recursive: true, force: true });
+  }
 });
 
 it('uses a new dependency for an edited caller and keeps the staging warning', async () => {
