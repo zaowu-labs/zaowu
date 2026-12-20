@@ -1,6 +1,6 @@
 import { createCapabilityLedger, type DomainDefinition } from '@zaowu-labs/core';
 
-export const AUTO_DOMAIN: DomainDefinition = {
+export const AUTO_DOMAIN = {
   name: 'auto',
   summary: 'Automation workflows with validation, dry-run, and confirmation',
   capabilities: createCapabilityLedger({ readsFiles: true, writesFiles: true }),
@@ -18,4 +18,4 @@ export const AUTO_DOMAIN: DomainDefinition = {
       sensitive: true,
     },
   ],
-};
+} as const satisfies DomainDefinition;

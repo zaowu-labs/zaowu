@@ -1,0 +1,158 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.zaowu.dev/zaowu.command.doc-scan.schema.json",
+  "title": "ZaoWu Doc Scan Result",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "status",
+    "filePath",
+    "engine",
+    "layout",
+    "requestedPages",
+    "operationPlan"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "status": {
+      "enum": ["preview", "ok"]
+    },
+    "filePath": {
+      "type": "string"
+    },
+    "engine": {
+      "const": "apple-vision"
+    },
+    "layout": {
+      "enum": ["auto", "columns", "rows"]
+    },
+    "requestedPages": {
+      "type": "string"
+    },
+    "operationPlan": {
+      "$ref": "https://schemas.zaowu.dev/zaowu.command.shared.schema.json#/$defs/operationPlan"
+    },
+    "focus": {
+      "type": "string"
+    },
+    "totalPages": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "pages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["page", "order", "lines"],
+        "properties": {
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "order": {
+            "enum": ["rows", "columns"]
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["text", "line", "x", "y", "width", "height", "confidence"],
+              "properties": {
+                "text": {
+                  "type": "string"
+                },
+                "line": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "x": {
+                  "type": "number"
+                },
+                "y": {
+                  "type": "number"
+                },
+                "width": {
+                  "type": "number"
+                },
+                "height": {
+                  "type": "number"
+                },
+                "confidence": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                }
+              }
+            },
+            "maxItems": 3000
+          }
+        }
+      },
+      "minItems": 1,
+      "maxItems": 12
+    },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["line", "text"],
+        "properties": {
+          "line": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "endLine": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "text": {
+            "type": "string"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "section": {
+            "type": "string"
+          },
+          "partial": {
+            "type": "boolean"
+          }
+        }
+      },
+      "maxItems": 10
+    },
+    "emptyPages": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "maxItems": 12
+    }
+  },
+  "if": {
+    "properties": {
+      "status": {
+        "const": "ok"
+      }
+    }
+  },
+  "then": {
+    "required": ["totalPages", "pages", "evidence", "emptyPages"]
+  },
+  "else": {
+    "properties": {
+      "totalPages": false,
+      "pages": false,
+      "evidence": false,
+      "emptyPages": false
+    }
+  }
+}

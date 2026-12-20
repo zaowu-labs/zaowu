@@ -1,13 +1,11 @@
+import { displayText as displayCell } from './terminal.js';
+export { displayCell };
+
 // Use a grid for short cells with predictable terminal width. Other records
 // keep every field in a vertical layout, independent of the terminal font.
 const narrow = /^[\x20-\x7e]$/u;
 const wide =
   /^[\p{Script=Han}\p{Script=Hangul}\p{Script=Hiragana}\p{Script=Katakana}，。！？：；]$/u;
-
-export const displayCell = (value: string): string =>
-  !value || value.trim() !== value || /["\\\p{Cc}\u2028\u2029]/u.test(value)
-    ? JSON.stringify(value)
-    : value;
 
 // Schema examples are previews. Full samples and JSON keep the source values.
 export const displayExample = (value: string): string => {

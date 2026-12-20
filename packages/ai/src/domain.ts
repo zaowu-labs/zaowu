@@ -1,6 +1,6 @@
 import { createCapabilityLedger, type DomainDefinition } from '@zaowu-labs/core';
 
-export const AI_DOMAIN: DomainDefinition = {
+export const AI_DOMAIN = {
   name: 'ai',
   summary: 'AI-assisted question answering and provider-backed workflows',
   capabilities: createCapabilityLedger({
@@ -22,4 +22,4 @@ export const AI_DOMAIN: DomainDefinition = {
       status: 'available',
     },
   ],
-};
+} as const satisfies DomainDefinition;

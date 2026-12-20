@@ -1,16 +1,14 @@
 import path from 'node:path';
 import { isZaoWuError, ZaoWuError } from '@zaowu-labs/core';
 import { getValue, hasFlag, parseArgs, type ParsedArgs } from './args.js';
-import { resolveCommand } from './command-routing.js';
+import { isStandaloneVersion, versionResult } from './version.js';
 import { invocationPreferences, useJsonOutput, renderResult } from './presentation.js';
 import { createResult, diagnosticResult } from './output.js';
-import { buildDoctorResult, formatDoctorHuman } from './root-doctor.js';
-import { handleInit } from './root-init.js';
 import { runSystemCommand } from './system-command.js';
+import { outputTransport } from './output-transport.js';
 import { escapeTerminalText } from './terminal.js';
 import type { CliExecutionOptions, CliResult } from './types.js';
-export { DOMAIN_DEFINITIONS } from './domains.js';
-export { DEFAULT_CONFIG_FILE_NAME } from './root-init.js';
+export { DEFAULT_CONFIG_FILE_NAME } from './constants.js';
 
 const handleError = (error: unknown, json: boolean): CliResult => {
   const zaowuError = isZaoWuError(error)
@@ -40,15 +38,23 @@ const handleError = (error: unknown, json: boolean): CliResult => {
 
 const executeParsedCli = async (
   parsed: ParsedArgs,
-  options: CliExecutionOptions
-): Promise<CliResult> => {
+  options: CliExecutionOptions,
+  writeReport?: (chunk: string) => Promise<void>
+) => {
+  const rendered = (result: CliResult, json: boolean) => ({
+    result: renderResult(result, json),
+    json,
+  });
   const workingDirectory = options.cwd ?? process.cwd();
   const readPreferences = invocationPreferences(workingDirectory);
   let json: boolean | undefined;
   try {
     const cwd = path.resolve(workingDirectory);
+    if (isStandaloneVersion(parsed))
+      return rendered(versionResult(hasFlag(parsed, '--json')), hasFlag(parsed, '--json'));
+    const { resolveCommand } = await import('./command-routing.js');
     const route = resolveCommand(parsed);
-    if ('exitCode' in route) return renderResult(route, hasFlag(parsed, '--json'));
+    if ('exitCode' in route) return rendered(route, hasFlag(parsed, '--json'));
     json = await useJsonOutput(parsed, readPreferences);
     let result: CliResult;
     if (route.kind === 'action') {
@@ -61,11 +67,14 @@ const executeParsedCli = async (
         commandRunner: options.commandRunner ?? runSystemCommand,
         expectedPlanFingerprint: getValue(parsed, '--plan-fingerprint'),
         yes: hasFlag(parsed, '--yes') && !hasFlag(parsed, '--dry-run'),
+        onJsonl: options.onJsonl,
+        writeReport,
         onChunk: !json && onChunk ? (chunk) => onChunk(escapeTerminalText(chunk)) : undefined,
         signal: options.signal,
         stdin: options.stdin,
       });
     } else if (route.kind === 'doctor') {
+      const { buildDoctorResult, formatDoctorHuman } = await import('./root-doctor.js');
       const doctor = await buildDoctorResult(options);
       result = diagnosticResult(
         { parsed, json },
@@ -73,18 +82,21 @@ const executeParsedCli = async (
         formatDoctorHuman(doctor),
         doctor.status === 'ok'
       );
-    } else result = await handleInit(parsed, options, json);
-    return renderResult(result, json);
+    } else {
+      const { handleInit } = await import('./root-init.js');
+      result = await handleInit(parsed, options, json);
+    }
+    return rendered(result, json);
   } catch (error) {
     json ??= await useJsonOutput(parsed, readPreferences);
-    return renderResult(handleError(error, json), json);
+    return rendered(handleError(error, json), json);
   }
 };
 
-export const executeCli = (
+export const executeCli = async (
   args: readonly string[],
   options: CliExecutionOptions = {}
-): Promise<CliResult> => executeParsedCli(parseArgs(args), options);
+): Promise<CliResult> => (await executeParsedCli(parseArgs(args), options)).result;
 
 export const runCli = async (args: readonly string[]): Promise<number> => {
   const controller = new AbortController();
@@ -93,35 +105,26 @@ export const runCli = async (args: readonly string[]): Promise<number> => {
   const cancellable =
     parsed.positionals[0] === 'ai' || (parsed.positionals[0] === 'dev' && hasFlag(parsed, '--ai'));
   const stdin =
-    parsed.positionals[0] === 'ai' && parsed.positionals[1] === 'ask' && hasFlag(parsed, '--stdin')
+    hasFlag(parsed, '--stdin') &&
+    ((parsed.positionals[0] === 'ai' && parsed.positionals[1] === 'ask') ||
+      (parsed.positionals[0] === 'data' && parsed.positionals[1] === 'analyze'))
       ? process.stdin
       : undefined;
+  const output = outputTransport(process.stdout, process.stderr);
   if (cancellable) process.on('SIGINT', cancel);
-  let result: CliResult;
   try {
-    result = await executeParsedCli(parsed, {
-      signal: controller.signal,
-      stdin: stdin?.isTTY ? undefined : stdin,
-      onChunk: (chunk) => {
-        process.stdout.write(chunk);
+    const { result, json } = await executeParsedCli(
+      parsed,
+      {
+        signal: controller.signal,
+        stdin: stdin?.isTTY ? undefined : stdin,
+        onJsonl: output.writeReport,
+        onChunk: output.onChunk,
       },
-    });
+      output.writeReport
+    );
+    return await output.finish(result, json);
   } finally {
     if (cancellable) process.removeListener('SIGINT', cancel);
   }
-
-  if (result.stdout) {
-    const stdout = result.rawStdout
-      ? process.stdout.isTTY
-        ? escapeTerminalText(result.stdout)
-        : result.stdout
-      : `${result.stdout}\n`;
-    process.stdout.write(stdout);
-  }
-
-  if (result.stderr) {
-    process.stderr.write(`${result.stderr}\n`);
-  }
-
-  return result.exitCode;
 };

@@ -1,6 +1,6 @@
 import { createCapabilityLedger, type DomainDefinition } from '@zaowu-labs/core';
 
-export const DEV_DOMAIN: DomainDefinition = {
+export const DEV_DOMAIN = {
   name: 'dev',
   summary: 'Developer workflows for review, commit, and repository assistance',
   capabilities: createCapabilityLedger({
@@ -38,4 +38,4 @@ export const DEV_DOMAIN: DomainDefinition = {
       sensitive: true,
     },
   ],
-};
+} as const satisfies DomainDefinition;

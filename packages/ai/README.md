@@ -14,6 +14,8 @@ with the [ZaoWu CLI](https://www.npmjs.com/package/@zaowu-labs/cli). Both list a
 its decoded text as `stdinText`, as an alternative to `filePath`, and includes
 the text in the same combined-request and fingerprint validation as other input.
 Pass an `AbortSignal` to `readAIStdin` to cancel an in-progress read.
+A JavaScript stream can split a Unicode character between string chunks.
+An unmatched surrogate fails with `AI_INPUT_STDIN_READ_FAILED` before any provider request.
 
 Safety:
 

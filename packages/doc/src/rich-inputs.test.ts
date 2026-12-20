@@ -3,13 +3,22 @@ import os from 'node:os';
 import path from 'node:path';
 import JSZip from 'jszip';
 import { afterEach, describe, expect, it } from 'vitest';
-import { convertDocument, extractDocument, outlineDocument, summarizeDocument } from './index';
+import {
+  convertDocument,
+  extractDocument,
+  outlineDocument,
+  searchDocument,
+  summarizeDocument,
+} from './index';
 
 const roots: string[] = [];
 afterEach(async () => {
   await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
 });
-const fixture = async (body: string, parts: Record<string, string> = {}): Promise<string> => {
+const fixture = async (
+  body: string,
+  parts: Record<string, string | Buffer> = {}
+): Promise<string> => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'zaowu-rich-doc-'));
   roots.push(root);
   const file = path.join(root, 'report.docx');
@@ -114,6 +123,103 @@ describe('bounded rich document extraction', () => {
     expect((await convertDocument(markdown, { format: 'text' })).content.length).toBe(250_000);
   });
 
+  it('uses Word text positions, suppresses old revisions and keeps links out of evidence', async () => {
+    const title = 'API_v2 [final]';
+    const heading = '<w:pPr><w:pStyle w:val="Heading1"/></w:pPr>';
+    const file = await fixture(
+      [
+        p(''),
+        '<w:moveFrom>' + p('obsolete', heading) + '</w:moveFrom>',
+        p('API_v2 [final]', heading),
+        '<w:p><w:moveFrom><w:r><w:t>obsolete</w:t></w:r></w:moveFrom><w:moveTo><w:r><w:t>sample_</w:t></w:r><w:r><w:t>id &lt;= 2</w:t><w:br/><w:t>value_ms</w:t></w:r></w:moveTo></w:p>',
+        '<w:tbl><w:tr><w:tc>' +
+          p('id') +
+          '</w:tc><w:tc>' +
+          p('value_ms') +
+          '</w:tc></w:tr></w:tbl>',
+        p(''),
+        '<w:p><w:hyperlink r:id="ref"><w:r><w:t>See [manual]</w:t></w:r></w:hyperlink></w:p>',
+        '<w:ins>' + p('new_key', heading) + '</w:ins>',
+        p('&lt;field_id&gt;'),
+        p(''),
+      ].join(''),
+      {
+        'word/_rels/document.xml.rels':
+          '<Relationships><Relationship Id="ref" Type="relationships/hyperlink" TargetMode="External" Target="https://example.org/private_id"/></Relationships>',
+      }
+    );
+    const plain = (await convertDocument(file, { format: 'text' })).content;
+    expect(plain.split('\n')).toEqual([
+      title,
+      'sample_id <= 2',
+      'value_ms',
+      'id\tvalue_ms',
+      '',
+      'See [manual]',
+      'new_key',
+      '<field_id>',
+    ]);
+    expect((await outlineDocument(file)).outline).toEqual([
+      { level: 1, title, line: 1 },
+      { level: 1, title: 'new_key', line: 7 },
+    ]);
+    expect((await extractDocument(file)).links).toEqual(['https://example.org/private_id']);
+    for (const term of ['obsolete', 'private_id', '---', '\\_', '#'])
+      expect((await searchDocument(file, term)).matches).toEqual([]);
+    const results = await searchDocument(file, 'value_ms', { context: 1 });
+    expect(results.matches.map((m) => [m.line, m.section, m.text])).toEqual([
+      [3, title, 'value_ms'],
+      [4, title, 'id\tvalue_ms'],
+    ]);
+    for (const e of results.context!) expect(e.text).toBe(plain.split('\n')[e.line - 1]);
+    for (const [focus, line, section] of [
+      ['sample_id', 2, title],
+      ['field_id', 8, 'new_key'],
+    ] as const) {
+      const report = await summarizeDocument(file, { focus });
+      expect(report.title).toBe(title);
+      expect(report.evidence).toEqual([{ line, text: plain.split('\n')[line - 1], section }]);
+    }
+    const markdown = (await convertDocument(file)).content;
+    expect(markdown).toContain('# API\\_v2');
+    expect(markdown).toContain('](https://example.org/private_id)');
+    expect(markdown).not.toContain('obsolete');
+  });
+
+  it('keeps Markdown-like Word prose literal and ignores synthetic structures', async () => {
+    const file = await fixture(
+      ['---', 'owner: reader', '---', '===', '~~~', '[manual](ignored)', '~~~']
+        .map((t) => p(t))
+        .join('')
+    );
+    expect(await extractDocument(file)).toMatchObject({
+      frontmatter: {},
+      headings: [],
+      links: [],
+      codeBlockCount: 0,
+    });
+    expect((await summarizeDocument(file, { focus: 'manual' })).evidence).toEqual([
+      { line: 6, text: '[manual](ignored)' },
+    ]);
+  });
+
+  it('honors explicit body outline overrides on paragraphs and inherited styles', async () => {
+    const file = await fixture(
+      [
+        p('Title', '<w:pPr><w:pStyle w:val="Heading1"/></w:pPr>'),
+        p('Body', '<w:pPr><w:pStyle w:val="NormalBody"/></w:pPr>'),
+        p('Plain', '<w:pPr><w:pStyle w:val="Heading1"/><w:outlineLvl w:val="9"/></w:pPr>'),
+      ].join(''),
+      {
+        'word/styles.xml':
+          '<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:style w:styleId="NormalBody"><w:basedOn w:val="Heading1"/><w:pPr><w:outlineLvl w:val="9"/></w:pPr></w:style></w:styles>',
+      }
+    );
+    expect((await outlineDocument(file)).outline).toEqual([{ title: 'Title', level: 1, line: 1 }]);
+    expect((await convertDocument(file)).content).toBe('# Title\nBody\nPlain');
+    expect((await summarizeDocument(file)).summary).toBe('Body Plain');
+  });
+
   it('does not treat literal Word text as Markdown headings or links', async () => {
     const file = await fixture(p('# Fake heading') + p('[fake](https://example.invalid)'));
     await expect(outlineDocument(file)).resolves.toMatchObject({ outline: [] });
@@ -201,6 +307,9 @@ it('keeps body anchor destinations, labels and text distinct across HTML output 
     headings: ['Sources'],
     links: ['/source', '#sec', 'mailto:team@example.org'],
   });
+  const visible = await searchDocument(file, 'sources');
+  expect(visible.matches).toEqual([{ line: 1, text: 'Sources', section: 'Sources' }]);
+  expect((await searchDocument(file, '/source')).matches).toEqual([]);
   const markdown = (await convertDocument(file)).content;
   expect(markdown).toContain('[A and B](/source), [\\[next\\]](#sec).');
   expect(markdown).not.toContain('user:pass');
@@ -218,4 +327,48 @@ it('counts words in unspaced Chinese summaries and ignores Markdown punctuation'
   expect((await summarizeDocument(file)).wordCount).toBeGreaterThan(8);
   await writeFile(file, '学习'.repeat(5000) + '\n---\n- ');
   expect((await summarizeDocument(file)).wordCount).toBe(5000);
+});
+
+it.each(['le', 'be'])(
+  'reads a UTF-16%s Word part without changing visible Unicode',
+  async (order) => {
+    const raw = Buffer.from(
+      '\ufeff<?xml version="1.0" encoding="UTF-16"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' +
+        p('样例🌟�') +
+        '</w:body></w:document>',
+      'utf16le'
+    );
+    const file = await fixture('', { 'word/document.xml': order === 'le' ? raw : raw.swap16() });
+    expect((await summarizeDocument(file)).summary).toBe('样例🌟�');
+  }
+);
+it.each([
+  'word/document.xml',
+  'word/styles.xml',
+  'word/_rels/document.xml.rels',
+  'word/numbering.xml',
+])('rejects invalid character bytes in %s', async (part) => {
+  const bad = Buffer.concat([Buffer.from('<xml>'), Buffer.from([0xff]), Buffer.from('</xml>')]);
+  const file = await fixture(p('text'), { [part]: bad });
+  await expect(summarizeDocument(file)).rejects.toMatchObject({
+    code: 'DOCUMENT_READ_FAILED',
+    why: expect.stringContaining(part),
+    fix: expect.stringContaining('UTF-8'),
+  });
+});
+
+it('keeps inline Word hyphens in headings, search evidence and exported text', async () => {
+  const title = 'A\u2011B\u00adC';
+  const file = await fixture(
+    '<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>A</w:t><w:noBreakHyphen/></w:r>' +
+      '<w:del><w:r><w:noBreakHyphen/></w:r></w:del><w:r><w:t>B</w:t><w:softHyphen/><w:t>C</w:t></w:r></w:p>' +
+      '<w:p><w:hyperlink><w:r><w:t>sku</w:t><w:noBreakHyphen/><w:t>123</w:t></w:r></w:hyperlink></w:p>'
+  );
+  expect((await outlineDocument(file)).outline).toEqual([{ level: 1, title, line: 1 }]);
+  expect((await searchDocument(file, 'sku123')).matches).toEqual([]);
+  expect((await searchDocument(file, 'sku\u2011123')).matches).toMatchObject([
+    { line: 2, section: title },
+  ]);
+  expect((await convertDocument(file, { format: 'text' })).content).toBe(title + '\nsku\u2011123');
+  expect((await convertDocument(file)).content).toBe('# ' + title + '\nsku\u2011123');
 });

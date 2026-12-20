@@ -28,3 +28,19 @@ Boundary:
 - Domain packages may depend on core.
 - Core must not depend on feature packages or the CLI.
 - Shared helpers should stay generic and product-level.
+
+`createInputEncoder(maxBytes, invalid, tooLarge)` adapts string and byte chunks for a single bounded stream. Provide two factories for domain errors. Pass each chunk to `read` and call `finish()` at end of input to reject an unmatched surrogate. The reader owns decoding and cancellation. Byte chunks are returned by reference so consume them before requesting the next chunk.
+
+When confirmation is requested, `assertOperationPlanFingerprint` checks the current plan format and recomputes the fingerprint from the operations. A matching pair of saved values from an old release still needs a fresh preview. On `OPERATION_PLAN_MISMATCH`, rebuild the plan from the original inputs and review it again.
+
+The verifier accepts a `SavedOperationPlan` from either supported declaration format, so an older client can pass a stored preview and its original error constructor. Confirmation requires a valid current `OperationPlan`. The verifier rejects legacy and malformed plans even if the separate approval is omitted. When supplied, the approval must contain exactly 64 hexadecimal characters after trimming. An empty string is invalid.
+
+## Read a bounded Office part
+
+`readOfficePart(stream, options)` consumes one decompressed byte stream.
+Supply a mutable `budget` with `remaining` bytes and a `tooLarge()` error factory,
+and `invalid` error options for decoding failures. Share the budget across
+parts to apply an archive limit. Mode `text` returns the decoded text,
+`transcode` returns a replacement body only for byte-order-marked UTF-16
+and `binary` counts bytes without decoding. The latter two return `undefined`
+when no replacement is needed. The caller handles ZIP structure and XML parsing.

@@ -1,6 +1,13 @@
+import { ZaoWuError } from '@zaowu-labs/core';
 import type { DevDiffHunk } from './contracts.js';
 
 export interface ParsedDiffHunk extends DevDiffHunk {
+  continuesPrevious?: boolean;
+  /** Verified for the whole source, used only for the matching test check. */
+  commentOnly?: true;
+  /** When present, the selected source supplied exact call sites for this hunk. */
+  resolvedCalls?: Map<number, Set<import('./script-imports.js').Effect>>;
+  edits: { context?: string[]; removed: string[]; firstAdded: number; endAdded: number }[];
   addedText: string[];
   addedLineNumbers: number[];
   shownNewLines: number;
@@ -63,6 +70,19 @@ export const parseGitPatch = (diff: string) => {
   let currentFile = '';
   let confirmedFile = '';
   let currentHunk: ParsedDiffHunk | undefined;
+  let context: string[] = [];
+  let edit: ParsedDiffHunk['edits'][number] | undefined;
+  // Bound object and array allocation even for a patch made of tiny lines.
+  let lineCount = diff && !diff.endsWith('\n') ? 1 : 0;
+  for (let i = 0; i < diff.length; i++) {
+    if (diff.charCodeAt(i) === 10 && ++lineCount > 250000)
+      throw new ZaoWuError({
+        code: 'GIT_COMMAND_FAILED',
+        message: 'This patch has too many lines to review.',
+        why: 'A review supports up to 250,000 patch lines, including headers and context.',
+        fix: 'Stage a smaller logical change or exclude generated output and try again.',
+      });
+  }
   const lines = diff.split(/\r?\n/);
   if (lines.at(-1) === '') lines.pop();
 
@@ -100,7 +120,10 @@ export const parseGitPatch = (diff: string) => {
     if (hunkMatch && currentFile) {
       const startLine = Number.parseInt(hunkMatch[1], 10);
       const lineCount = Number.parseInt(hunkMatch[2] ?? '1', 10);
+      edit = undefined;
+      context = [];
       currentHunk = {
+        edits: [],
         filePath: currentFile,
         header: hunkMatch[0],
         addedLines: 0,
@@ -123,7 +146,23 @@ export const parseGitPatch = (diff: string) => {
       continue;
     }
 
-    if (line.startsWith('+')) {
+    if (line.startsWith('+') || line.startsWith('-')) {
+      if (!edit) {
+        edit = {
+          ...(context.length ? { context } : {}),
+          removed: [],
+          firstAdded: currentHunk.addedLines,
+          endAdded: currentHunk.addedLines,
+        };
+        currentHunk.edits.push(edit);
+        context = [];
+      }
+      if (line.startsWith('-')) {
+        currentHunk.removedLines++;
+        edit.removed.push(line.slice(1));
+        continue;
+      }
+      edit.endAdded++;
       currentHunk.addedLines += 1;
       currentHunk.addedText.push(line.slice(1));
       currentHunk.addedLineNumbers.push(currentHunk.startLine + currentHunk.shownNewLines);
@@ -131,12 +170,10 @@ export const parseGitPatch = (diff: string) => {
       continue;
     }
 
-    if (line.startsWith('-')) {
-      currentHunk.removedLines += 1;
-      continue;
-    }
+    edit = undefined;
 
     if (line.startsWith(' ') || line === '') {
+      context.push(line.slice(1));
       currentHunk.shownNewLines += 1;
     }
   }

@@ -1,3 +1,5 @@
+import { htmlTableReader } from './html-tables.js';
+import type { TableCollector } from './table-grid.js';
 const namedEntities: Record<string, string> = {
   amp: '&',
   lt: '<',
@@ -47,11 +49,12 @@ const markdownTarget = (target: string): string =>
   );
 
 // Scan visible markup once. No DOM, URLs or external resources are loaded.
-export const readHtml = (html: string, format?: 'markdown' | 'text') => {
+export const readHtml = (html: string, format?: 'markdown' | 'text', tables?: TableCollector) => {
+  const table = tables && htmlTableReader(tables);
   let chunks: string[] = [];
   const lines: string[] = [];
   const headings: { level: number; title: string; line: number }[] = [];
-  const prose: string[] = [];
+  const proseLines: number[] = [];
   let headingLevel = 0;
   let preformatted = false;
   let codeBlockCount = 0;
@@ -75,7 +78,9 @@ export const readHtml = (html: string, format?: 'markdown' | 'text') => {
     const text = raw.replace(/[\t\r\n\f ]+/g, ' ').trim();
     if (!text) return;
     if (headingLevel) headings.push({ level: headingLevel, title: text, line: lines.length + 1 });
-    else prose.push(text);
+    else {
+      proseLines.push(lines.length + 1);
+    }
     let rendered = text;
     if (headingLevel && format !== 'text') rendered = '#'.repeat(headingLevel) + ' ' + text;
     if (!headingLevel && format === 'markdown')
@@ -95,6 +100,7 @@ export const readHtml = (html: string, format?: 'markdown' | 'text') => {
   const appendText = (raw: string) => {
     if (!raw || inHead || templateDepth) return;
     const text = decodeEntities(raw);
+    table?.text(text);
     chunks.push(format === 'markdown' && !preformatted ? text.replace(/[\\[\]]/g, '\\$&') : text);
   };
   const tags = /<!--|<(\/?)([a-z][\w:-]*|!doctype)(?=[\s/>])/gi;
@@ -119,6 +125,7 @@ export const readHtml = (html: string, format?: 'markdown' | 'text') => {
     cursor = tags.lastIndex = attributes.lastIndex;
     const name = tag[2].toLowerCase();
     const closing = Boolean(tag[1]);
+    if (!inHead && !templateDepth && !preformatted) table?.tag(name, closing, tail[0].slice(0, -1));
     if (name === 'head') {
       inHead = !closing;
     } else if (name === 'template') {
@@ -161,7 +168,8 @@ export const readHtml = (html: string, format?: 'markdown' | 'text') => {
     }
   }
   appendText(html.slice(cursor));
+  table?.end();
   closeLink();
   flush();
-  return { content: lines.join('\n'), links, headings, prose, codeBlockCount };
+  return { content: lines.join('\n'), links, headings, proseLines, codeBlockCount };
 };

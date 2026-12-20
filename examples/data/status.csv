@@ -1,0 +1,8 @@
+phase,run,ms,day
+inactive,001,760,2026-01-01
+active,002,10,2026-01-01
+pre_active,003,27,2026-01-02
+active,004,pending,2026-01-02
+active,005,14,2026-01-03
+active,006,12,2026-01-03
+ready,007,24,2026-01-04

@@ -1,7 +1,16 @@
+import { tableSelectors } from '../table-options.js';
+import { tableNotes } from '../workbook-output.js';
+import { documentInput } from './document-input.js';
+import { formatAnalysis } from '../analysis-output.js';
 import { displayCell, displayExample, formatSample } from '../sample-output.js';
 import { createResult } from '../output.js';
 import {
   analyzeData,
+  analyzeDocumentTable,
+  analysisColumns,
+  type AnalysisOptions,
+  analyzePipedData,
+  type PipeFormat,
   cleanData,
   inferDataSchema,
   inspectData,
@@ -15,6 +24,8 @@ import {
   formatConfirmation,
   formatOperationPlan,
   getValue,
+  getValues,
+  ZaoWuError,
   hasFlag,
   rawResult,
   parsePositiveInteger,
@@ -27,17 +38,14 @@ import {
   type DomainHandlerContext,
 } from '../handler-utils.js';
 
-const tableOptions = (context: DomainHandlerContext) => ({
-  sheet: getValue(context.parsed, '--sheet'),
-  displayValues: hasFlag(context.parsed, '--display-values'),
-});
-
-const sheetInfo = (table: { sheetName?: string; cellMode?: 'display' | 'stored' }): string[] =>
-  table.sheetName
-    ? [
-        `Sheet: ${table.sheetName} (${table.cellMode === 'display' ? 'formatted text' : 'stored values'})`,
-      ]
-    : [];
+function tableOptions({ parsed }: DomainHandlerContext) {
+  const { table, sheet, headerRows } = tableSelectors(parsed);
+  return {
+    sheet,
+    headerRows: table === undefined ? headerRows : undefined,
+    displayValues: hasFlag(parsed, '--display-values'),
+  };
+}
 
 export const handleDataInspect: DomainActionHandler = async (args, context) => {
   const target = resolveFileTarget(context, requireTarget(args, 'zw data inspect'));
@@ -47,55 +55,92 @@ export const handleDataInspect: DomainActionHandler = async (args, context) => {
     'ZaoWu Data Inspect',
     '',
     `File: ${inspected.filePath}`,
-    ...sheetInfo(inspected),
+    ...tableNotes(inspected),
     `Rows: ${inspected.rowCount}`,
     `Columns: ${inspected.columnCount}`,
     '',
-    ...inspected.columns.map((name) => `- ${name}: ${inspected.missingByColumn[name]} missing`),
+    ...inspected.columns.map(
+      (name) => `- ${displayCell(name)}: ${inspected.missingByColumn[name]} missing`
+    ),
   ].join('\n');
 
   return result(context, inspected, human);
 };
 
-export const handleDataAnalyze: DomainActionHandler = async (args, context) => {
-  const target = resolveFileTarget(context, requireTarget(args, 'zw data analyze'));
-  const options = tableOptions(context);
-  const analysis = await analyzeData(target, options);
-  const human = [
-    'ZaoWu Data Analyze',
-    '',
-    `File: ${analysis.filePath}`,
-    ...sheetInfo(analysis),
-    `Numeric columns: ${analysis.numericColumns.length}`,
-    '',
-    ...(analysis.numericColumns.length
-      ? []
-      : ['No numeric cells available for statistics. Use zw data schema to inspect column types.']),
-    ...analysis.numericColumns.map(
-      (column) =>
-        `- ${column.column}: count ${column.count}, min ${column.min}, max ${column.max}, avg ${column.average}, missing ${column.missingCount}, non-numeric ${column.nonNumericCount}`
-    ),
-    ...Object.entries(analysis.precisionExcludedByColumn ?? {}).map(
-      ([column, count]) =>
-        column +
-        ': ' +
-        count +
-        ' excluded for numeric precision or range. See zw data sample for source values.'
-    ),
-  ].join('\n');
+async function analyzeFile(
+  filePath: string,
+  options: AnalysisOptions,
+  context: DomainHandlerContext
+) {
+  const { table: number, headerRows } = tableSelectors(context.parsed);
+  if (number === undefined) return analyzeData(filePath, options);
+  const { documentTable, ...grid } = await documentInput(filePath, number, {
+    columns: analysisColumns(options),
+    headerRows,
+    borderless: hasFlag(context.parsed, '--borderless'),
+  });
+  return analyzeDocumentTable(grid, documentTable, options);
+}
 
-  return result(context, analysis, human);
+export const handleDataAnalyze: DomainActionHandler = async (args, context) => {
+  const options = {
+    ...tableOptions(context),
+    trace: hasFlag(context.parsed, '--trace'),
+    sequence: hasFlag(context.parsed, '--sequence'),
+    where: getValues(context.parsed, '--where').map((raw, index) => {
+      const split = raw.indexOf('=');
+      const column = split > 0 ? raw.slice(0, split).trim() : '';
+      if (!column)
+        throw new ZaoWuError({
+          code: 'OPTION_VALUE_INVALID',
+          message: 'Invalid row filter.',
+          why: 'Condition ' + (index + 1) + ' needs a column name followed by an equals sign.',
+          fix: 'Use --where phase=active or --where phase= to select blanks.',
+        });
+      return { column, value: raw.slice(split + 1) };
+    }),
+    fillMerged: getValue(context.parsed, '--fill-merged'),
+    metric: getValue(context.parsed, '--metric'),
+    groupBy: getValue(context.parsed, '--group-by'),
+    weight: getValue(context.parsed, '--weight'),
+    trend: getValue(context.parsed, '--trend'),
+    correlate: getValue(context.parsed, '--correlate'),
+  };
+  const analysis = hasFlag(context.parsed, '--stdin')
+    ? await analyzePipedData(
+        context.stdin,
+        getValue(context.parsed, '--format') as PipeFormat | undefined,
+        options
+      )
+    : await analyzeFile(
+        resolveFileTarget(context, requireTarget(args, 'zw data analyze')),
+        options,
+        context
+      );
+  return result(context, analysis, () => {
+    const selected = new Set(
+      [
+        options.metric,
+        options.trend,
+        options.groupBy,
+        options.correlate,
+        options.weight,
+        ...options.where.map((filter) => filter.column),
+      ].filter((name): name is string => !!name)
+    );
+    return formatAnalysis(analysis, tableNotes(analysis, selected));
+  });
 };
 
 export const handleDataClean: DomainActionHandler = async (args, context) => {
   const target = resolveFileTarget(context, requireTarget(args, 'zw data clean'));
   const outputPath = await resolveExportTarget(context, 'data');
   const raw = hasFlag(context.parsed, '--raw');
-  const { sheet, displayValues } = tableOptions(context);
+  const { sheet, displayValues, headerRows } = tableOptions(context);
   // One options object for both the preview and the confirmed call: the
   // fingerprint the user confirms is computed from the preview, so the two
   // calls must be structurally unable to drift apart.
-  const cleanOptions = { outputPath, sheet, displayValues };
+  const cleanOptions = { outputPath, sheet, displayValues, headerRows };
   const preview = await cleanData(target, cleanOptions);
   const operationPlan = createOperationPlan({
     risk: preview.outputPath ? 'medium' : 'low',
@@ -103,6 +148,7 @@ export const handleDataClean: DomainActionHandler = async (args, context) => {
     subjects: [
       `data:${preview.inputPath}`,
       ...(displayValues ? ['cell-text:display'] : []),
+      ...(headerRows ? [`header-rows:${headerRows}`] : []),
       ...(preview.sheetName ? [`sheet:${preview.sheetName}`] : []),
       ...createContentOperationSubjects(preview.content),
     ],
@@ -125,6 +171,7 @@ export const handleDataClean: DomainActionHandler = async (args, context) => {
           ...(raw ? ['--raw'] : []),
           ...(displayValues ? ['--display-values'] : []),
           ...(sheet ? ['--sheet', sheet] : []),
+          ...(headerRows ? ['--header-rows', String(headerRows)] : []),
           '--output',
           preview.outputPath,
           '--yes',
@@ -140,7 +187,7 @@ export const handleDataClean: DomainActionHandler = async (args, context) => {
     '',
     `Status: ${cleaned.status}`,
     `Input: ${cleaned.inputPath}`,
-    ...sheetInfo(cleaned),
+    ...tableNotes(cleaned),
     `Trimmed cells: ${cleaned.trimmedCells}`,
     `Removed empty rows: ${cleaned.removedEmptyRows}`,
     `Output: ${cleaned.outputPath ?? 'stdout'}`,
@@ -167,7 +214,7 @@ export const handleDataSchema: DomainActionHandler = async (args, context) => {
       'ZaoWu Data Schema',
       '',
       `File: ${schema.filePath}`,
-      ...sheetInfo(schema),
+      ...tableNotes(schema),
       '',
       ...schema.columns.map(
         (column) =>
@@ -193,7 +240,7 @@ export const handleDataSample: DomainActionHandler = async (args, context) => {
       'ZaoWu Data Sample',
       '',
       `File: ${sampled.filePath}`,
-      ...sheetInfo(sampled),
+      ...tableNotes(sampled),
       `Rows: ${sampled.rowCount}`,
       '',
       formatSample(sampled.columns, sampled.rows),

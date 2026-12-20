@@ -1,0 +1,5 @@
+run,duration_s,device
+002,pending,B
+001,0.00125,B
+002,0.0015,A
+001,1.20e-3,A

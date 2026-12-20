@@ -1,5 +1,6 @@
 import { constants } from 'node:fs';
-import { access, lstat, open, readFile, realpath, writeFile } from 'node:fs/promises';
+import { access, lstat, open, readFile, realpath, link, unlink } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { ZaoWuError, type ZaoWuErrorOptions } from './errors.js';
 import { stripUtf8Bom } from './text.js';
@@ -92,25 +93,57 @@ export const prepareExclusiveOutputPath = async (
 };
 
 /**
- * Write a UTF-8 text file with the exclusive `wx` flag so an existing file is
- * never silently overwritten. `errors.exists` is thrown when the target
- * already exists; `errors.failed` for any other file-system rejection.
+ * Publish only closed, complete files. A same-directory link is create-only even
+ * when another writer wins during staging. Never fall back to overwriting rename.
+ * Callers map filesystem errors to the error codes of their own domain.
  */
+export const publishTextFile = async (
+  filePath: string,
+  content: string,
+  options: { mode?: number; beforePublish?: () => void | Promise<void> } = {}
+): Promise<void> => {
+  const temporary = path.join(path.dirname(filePath), '.zaowu-' + randomUUID() + '.tmp');
+  const file = await open(temporary, 'wx', options.mode ?? 0o666);
+  try {
+    try {
+      await file.writeFile(content, 'utf8');
+      await file.sync();
+    } finally {
+      await file.close();
+    }
+    await options.beforePublish?.();
+    await link(temporary, filePath);
+  } finally {
+    await unlink(temporary).catch(() => {});
+  }
+};
+
 export const writeTextFileExclusive = async (
   filePath: string,
   content: string,
   errors: { exists: ZaoWuErrorOptions; failed: ZaoWuErrorOptions }
 ): Promise<void> => {
   try {
-    await writeFile(filePath, content, { encoding: 'utf8', flag: 'wx' });
+    await publishTextFile(filePath, content);
   } catch (error) {
     if (error instanceof ZaoWuError) {
       throw error;
     }
 
-    throw new ZaoWuError(
-      (error as { code?: string }).code === 'EEXIST' ? errors.exists : errors.failed
-    );
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === 'EEXIST') throw new ZaoWuError(errors.exists);
+    if (code === 'ENOSPC' || code === 'EDQUOT')
+      throw new ZaoWuError({
+        ...errors.failed,
+        why: 'The destination is out of space or over its storage quota.',
+        fix: 'Free disk space or choose another destination, then preview again.',
+      });
+    if (code === 'ENOTSUP' || code === 'EPERM')
+      throw new ZaoWuError({
+        ...errors.failed,
+        fix: 'Check permissions and choose a writable filesystem that supports hard links.',
+      });
+    throw new ZaoWuError(errors.failed);
   }
 };
 

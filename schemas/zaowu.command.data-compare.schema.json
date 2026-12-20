@@ -1,0 +1,641 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.zaowu.dev/zaowu.command.data-compare.schema.json",
+  "title": "ZaoWu Data Compare Result",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "status",
+    "identical",
+    "key",
+    "baseline",
+    "revision",
+    "columns",
+    "counts",
+    "examples"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "status": {
+      "const": "ok"
+    },
+    "strictPassed": {
+      "type": "boolean"
+    },
+    "identical": {
+      "type": "boolean"
+    },
+    "key": {
+      "oneOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 1024,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        }
+      ]
+    },
+    "baseline": {
+      "$ref": "#/$defs/source"
+    },
+    "revision": {
+      "$ref": "#/$defs/source"
+    },
+    "columns": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["added", "removed"],
+      "properties": {
+        "mapped": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 1024,
+          "uniqueItems": true,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["before", "after"],
+            "properties": {
+              "before": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              },
+              "after": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              }
+            }
+          }
+        },
+        "added": {
+          "type": "array",
+          "maxItems": 1024,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        },
+        "removed": {
+          "type": "array",
+          "maxItems": 1024,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        }
+      }
+    },
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["added", "removed", "changed", "unchanged", "changedCells"],
+      "properties": {
+        "added": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "removed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "changed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unchanged": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "changedCells": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "examples": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["added", "removed", "changed"],
+      "properties": {
+        "added": {
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "$ref": "#/$defs/row"
+          }
+        },
+        "removed": {
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "$ref": "#/$defs/row"
+          }
+        },
+        "changed": {
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "$ref": "#/$defs/changed"
+          }
+        }
+      }
+    },
+    "formulas": {
+      "const": true
+    },
+    "jsonTypes": {
+      "const": true
+    }
+  },
+  "$defs": {
+    "exampleKey": {
+      "oneOf": [
+        {
+          "type": "string",
+          "maxLength": 160,
+          "minLength": 1
+        },
+        {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 1024,
+          "items": {
+            "type": "string",
+            "maxLength": 160,
+            "minLength": 1
+          }
+        }
+      ]
+    },
+    "rowKey": {
+      "oneOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 1024,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      ]
+    },
+    "location": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["kind", "start", "end"],
+          "properties": {
+            "kind": {
+              "const": "lines"
+            },
+            "start": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "end": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["kind", "row"],
+          "properties": {
+            "kind": {
+              "const": "sheet"
+            },
+            "row": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["kind", "index"],
+          "properties": {
+            "kind": {
+              "const": "json"
+            },
+            "index": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["kind", "table", "row"],
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "table"
+            },
+            "table": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "row": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "page": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "line": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "column": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        }
+      ]
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["filePath", "format", "records"],
+      "properties": {
+        "filePath": {
+          "type": "string",
+          "minLength": 1
+        },
+        "format": {
+          "enum": ["csv", "tsv", "json", "jsonl", "xlsx", "table"]
+        },
+        "records": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "headerRows": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 250001
+        },
+        "mergedHeader": {
+          "type": "string",
+          "pattern": "^[A-Z]{1,3}[1-9][0-9]{0,6}:[A-Z]{1,3}[1-9][0-9]{0,6}$"
+        },
+        "sheetName": {
+          "type": "string",
+          "minLength": 1
+        },
+        "documentTable": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["format", "number"],
+          "properties": {
+            "format": {
+              "enum": ["markdown", "html", "docx", "pdf"]
+            },
+            "number": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "line": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "page": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "filledColumn": {
+              "type": "string",
+              "minLength": 1
+            },
+            "inferred": {
+              "const": true
+            },
+            "segments": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 200,
+              "items": {
+                "type": "object",
+                "required": ["number", "page", "firstRecord", "rowCount"],
+                "additionalProperties": false,
+                "properties": {
+                  "number": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "page": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "firstRecord": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "rowCount": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "inferred": {
+                    "const": true
+                  }
+                }
+              }
+            },
+            "headerRows": {
+              "type": "integer",
+              "minimum": 2,
+              "maximum": 500000
+            }
+          }
+        },
+        "mergedCells": {
+          "$ref": "https://schemas.zaowu.dev/zaowu.command.shared.schema.json#/$defs/mergedCells"
+        },
+        "cellEvidence": {
+          "$ref": "https://schemas.zaowu.dev/zaowu.command.shared.schema.json#/$defs/cellEvidence"
+        }
+      }
+    },
+    "row": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "record", "location"],
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/exampleKey"
+        },
+        "keyTruncated": {
+          "const": true
+        },
+        "record": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "location": {
+          "$ref": "#/$defs/location"
+        },
+        "keyTypes": {
+          "$ref": "#/$defs/keyTypes"
+        }
+      }
+    },
+    "position": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["record", "location"],
+      "properties": {
+        "record": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "location": {
+          "$ref": "#/$defs/location"
+        }
+      }
+    },
+    "cell": {
+      "type": "object",
+      "dependentRequired": {
+        "difference": ["truncated"],
+        "beforeType": ["afterType"],
+        "afterType": ["beforeType"]
+      },
+      "additionalProperties": false,
+      "required": ["column", "beforeColumn", "afterColumn", "before", "after"],
+      "properties": {
+        "column": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "beforeColumn": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "afterColumn": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "before": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "after": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "difference": {
+          "$ref": "https://schemas.zaowu.dev/zaowu.command.shared.schema.json#/$defs/textDifference"
+        },
+        "truncated": {
+          "const": true
+        },
+        "beforeFormula": {
+          "type": "boolean"
+        },
+        "afterFormula": {
+          "type": "boolean"
+        },
+        "beforeType": {
+          "$ref": "#/$defs/jsonCellType"
+        },
+        "afterType": {
+          "$ref": "#/$defs/jsonCellType"
+        }
+      },
+      "not": {
+        "required": ["beforeFormula", "beforeType"]
+      }
+    },
+    "changed": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "before", "after", "cells", "omittedCells"],
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/exampleKey"
+        },
+        "keyTruncated": {
+          "const": true
+        },
+        "before": {
+          "$ref": "#/$defs/position"
+        },
+        "after": {
+          "$ref": "#/$defs/position"
+        },
+        "cells": {
+          "type": "array",
+          "maxItems": 5,
+          "items": {
+            "$ref": "#/$defs/cell"
+          },
+          "minItems": 1
+        },
+        "omittedCells": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "keyTypes": {
+          "$ref": "#/$defs/keyTypes"
+        }
+      },
+      "allOf": [
+        {
+          "$ref": "#/$defs/typedChanges"
+        }
+      ]
+    },
+    "jsonCellType": {
+      "enum": ["string", "number", "boolean", "array", "object", "missing", "null"]
+    },
+    "keyTypes": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 1024,
+      "items": {
+        "enum": ["string", "number", "boolean"]
+      }
+    },
+    "jsonMode": {
+      "not": {
+        "required": ["formulas"]
+      },
+      "properties": {
+        "baseline": {
+          "properties": {
+            "format": {
+              "enum": ["json", "jsonl"]
+            }
+          }
+        },
+        "revision": {
+          "properties": {
+            "format": {
+              "enum": ["json", "jsonl"]
+            }
+          }
+        }
+      }
+    },
+    "typedChanges": {
+      "if": {
+        "required": ["keyTypes"]
+      },
+      "then": {
+        "properties": {
+          "cells": {
+            "items": {
+              "required": ["beforeType", "afterType"]
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "cells": {
+            "items": {
+              "not": {
+                "required": ["beforeType"]
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "dependentSchemas": {
+    "jsonTypes": {
+      "$ref": "#/$defs/jsonMode"
+    }
+  },
+  "if": {
+    "required": ["jsonTypes"]
+  },
+  "then": {
+    "properties": {
+      "examples": {
+        "properties": {
+          "added": {
+            "items": {
+              "required": ["keyTypes"]
+            }
+          },
+          "removed": {
+            "items": {
+              "required": ["keyTypes"]
+            }
+          },
+          "changed": {
+            "items": {
+              "required": ["keyTypes"]
+            }
+          }
+        }
+      }
+    }
+  },
+  "else": {
+    "properties": {
+      "examples": {
+        "properties": {
+          "added": {
+            "items": {
+              "not": {
+                "required": ["keyTypes"]
+              }
+            }
+          },
+          "removed": {
+            "items": {
+              "not": {
+                "required": ["keyTypes"]
+              }
+            }
+          },
+          "changed": {
+            "items": {
+              "not": {
+                "required": ["keyTypes"]
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

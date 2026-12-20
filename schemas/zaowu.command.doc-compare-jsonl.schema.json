@@ -1,0 +1,138 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.zaowu.dev/zaowu.command.doc-compare-jsonl.schema.json",
+  "title": "ZaoWu Document Comparison JSON Lines Record",
+  "type": "object",
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "schemaVersion", "command", "baseline", "revision"],
+      "properties": {
+        "type": {
+          "const": "start"
+        },
+        "schemaVersion": {
+          "const": 1
+        },
+        "command": {
+          "const": "doc compare"
+        },
+        "baseline": {
+          "$ref": "https://schemas.zaowu.dev/zaowu.command.doc-compare.schema.json#/$defs/side"
+        },
+        "revision": {
+          "$ref": "https://schemas.zaowu.dev/zaowu.command.doc-compare.schema.json#/$defs/side"
+        },
+        "context": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5
+        },
+        "ignoreSpaceChange": {
+          "const": true
+        }
+      }
+    },
+    {
+      "$ref": "https://schemas.zaowu.dev/zaowu.command.doc-compare.schema.json#/$defs/change"
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "status", "identical", "hunks", "added", "removed", "unchanged"],
+      "properties": {
+        "type": {
+          "const": "summary"
+        },
+        "status": {
+          "const": "ok"
+        },
+        "identical": {
+          "type": "boolean"
+        },
+        "hunks": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 250000
+        },
+        "added": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 250000
+        },
+        "removed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 250000
+        },
+        "unchanged": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 250000
+        },
+        "strictPassed": {
+          "type": "boolean"
+        }
+      },
+      "if": {
+        "properties": {
+          "identical": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "added": {
+            "const": 0
+          },
+          "removed": {
+            "const": 0
+          },
+          "hunks": {
+            "const": 0
+          },
+          "strictPassed": {
+            "const": true
+          },
+          "changes": {
+            "maxItems": 0
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "strictPassed": {
+            "const": false
+          },
+          "hunks": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "changes": {
+            "minItems": 2
+          }
+        },
+        "anyOf": [
+          {
+            "properties": {
+              "added": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          },
+          {
+            "properties": {
+              "removed": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

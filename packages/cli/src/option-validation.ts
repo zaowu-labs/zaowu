@@ -1,5 +1,7 @@
+import { assertTableOptions } from './table-options.js';
+import { assertOptionValue, isPositiveIntegerText } from './option-value.js';
 import { ZaoWuError } from '@zaowu-labs/core';
-import { getValue, hasFlag, parseArgs, type ParsedArgs } from './args.js';
+import { getValue, hasFlag, type ParsedArgs } from './args.js';
 import { COMMAND_OPTIONS, COMMON_OPTIONS } from './option-registry.js';
 
 export const assertSupportedOptions = (
@@ -44,40 +46,33 @@ export const assertNoMissingOptionValues = (options: readonly string[]): void =>
   });
 };
 
-const assertOptionValue = (
-  option: string,
-  value: string | undefined,
-  isValid: (value: string) => boolean,
-  expected: string
-): void => {
-  if (value === undefined || isValid(value)) {
-    return;
-  }
-
-  throw new ZaoWuError({
-    code: 'OPTION_VALUE_INVALID',
-    message: 'Option value is invalid.',
-    why: `The option ${option} received \`${value}\`, but expected ${expected}.`,
-    fix: `Use ${option} with ${expected}, or remove the option.`,
-  });
-};
-
-const isPositiveIntegerText = (value: string): boolean =>
-  /^[1-9]\d*$/.test(value) && Number.isSafeInteger(Number(value));
-
 export const assertOutputFlags = (parsed: ParsedArgs): void => {
-  const selected = ['--raw', '--json', '--human'].filter((flag) => hasFlag(parsed, flag));
+  if (
+    hasFlag(parsed, '--jsonl') &&
+    (hasFlag(parsed, '--help') ||
+      hasFlag(parsed, '--version') ||
+      ['help', 'version'].includes(parsed.positionals[0]))
+  )
+    throw new ZaoWuError({
+      code: 'OPTION_VALUE_INVALID',
+      message: 'JSON Lines cannot be used with help or version queries.',
+      why: 'These queries produce a single response.',
+      fix: 'Use --json for a machine-readable help or version response.',
+    });
+  const selected = ['--raw', '--json', '--jsonl', '--human'].filter((flag) =>
+    hasFlag(parsed, flag)
+  );
   if (selected.length > 1)
     throw new ZaoWuError({
       code: 'OPTION_VALUE_INVALID',
       message: 'Output modes conflict.',
       why: selected.join(' and ') + ' select different output formats.',
-      fix: 'Select one output mode: --human for a readable report, --json for structured data, or --raw for a supported payload.',
+      fix: 'Select one output mode: --human for a readable report, --json for a single object, --jsonl for supported streams, or --raw for a supported payload.',
     });
 };
 
 export const assertValidOptionValues = (
-  parsed: ReturnType<typeof parseArgs>,
+  parsed: ParsedArgs,
   commandArgs: readonly string[]
 ): void => {
   assertOptionValue(
@@ -105,25 +100,59 @@ export const assertValidOptionValues = (
   if (
     domain === 'dev' &&
     action === 'review' &&
-    hasFlag(parsed, '--staged') &&
-    hasFlag(parsed, '--worktree')
+    [
+      hasFlag(parsed, '--staged'),
+      hasFlag(parsed, '--worktree'),
+      getValue(parsed, '--base') !== undefined,
+    ].filter(Boolean).length > 1
   )
     throw new ZaoWuError({
       code: 'OPTION_VALUE_INVALID',
       message: 'Review scopes conflict.',
-      why: '--staged and --worktree select different Git changes and cannot be combined.',
-      fix: 'Choose one scope, or omit both to use automatic selection.',
+      why: '--base, --staged and --worktree select different Git changes and cannot be combined.',
+      fix: 'Choose one scope, or omit scope options to use automatic selection.',
     });
 
-  if (domain === 'data' && action === 'sample') {
-    assertOptionValue(
-      '--rows',
-      getValue(parsed, '--rows'),
-      isPositiveIntegerText,
-      'a positive integer'
-    );
-  }
+  if (
+    domain === 'dev' &&
+    action === 'review' &&
+    (hasFlag(parsed, '--impact') ||
+      hasFlag(parsed, '--public-api') ||
+      hasFlag(parsed, '--strict')) &&
+    hasFlag(parsed, '--ai')
+  )
+    throw new ZaoWuError({
+      code: 'OPTION_VALUE_INVALID',
+      message: 'Review modes conflict.',
+      why: '--strict, --impact and --public-api require a local review. AI opinions use a separate patch.',
+      fix: 'Run zw dev review --strict or --impact separately from zw dev review --ai.',
+    });
+  if (
+    hasFlag(parsed, '--include-untracked') &&
+    (!hasFlag(parsed, '--worktree') ||
+      (!hasFlag(parsed, '--impact') && !hasFlag(parsed, '--public-api')) ||
+      hasFlag(parsed, '--ai'))
+  )
+    throw new ZaoWuError({
+      code: 'OPTION_VALUE_INVALID',
+      message: 'Untracked contents require explicit local worktree review.',
+      why: 'Only --worktree with --impact or --public-api can include new local modules. AI review never reads their contents.',
+      fix: 'Run zw dev review --worktree --impact --include-untracked or omit --include-untracked.',
+    });
+  if (domain === 'data' || domain === 'doc') assertTableOptions(parsed, commandArgs);
 
+  if (domain === 'doc') {
+    for (const [option, limit] of [
+      ['--points', 10],
+      ['--context', 5],
+    ] as const)
+      assertOptionValue(
+        option,
+        getValue(parsed, option),
+        (value) => isPositiveIntegerText(value) && Number(value) <= limit,
+        'a whole number between 1 and ' + limit
+      );
+  }
   if (domain === 'doc' && action === 'convert') {
     assertOptionValue(
       '--format',

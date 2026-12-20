@@ -17,7 +17,7 @@ export const handleWebInspect: DomainActionHandler = async (args, context) => {
   const operationPlan = createOperationPlan({
     risk: 'medium',
     confirmationRequired: !context.yes,
-    subjects: [`web:${preview.url}`],
+    subjects: [`web:${preview.url}`, 'http:HEAD'],
     network: [preview.url],
     notes: ['Web inspect sends a HEAD request only when --yes is provided.'],
   });
@@ -59,7 +59,7 @@ export const handleWebFetch: DomainActionHandler = async (args, context) => {
   const operationPlan = createOperationPlan({
     risk: 'medium',
     confirmationRequired: !context.yes,
-    subjects: [`web:${preview.url}`],
+    subjects: [`web:${preview.url}`, 'http:GET'],
     network: [preview.url],
     notes: ['Web fetch sends a GET request only when --yes is provided.'],
   });

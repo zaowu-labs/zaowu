@@ -36,6 +36,7 @@ registry.
 | `TARGET_REQUIRED`         | A command target or second argument is absent.                  |
 | `UNKNOWN_COMMAND`         | The root command is unknown.                                    |
 | `UNKNOWN_DOMAIN_ACTION`   | The domain exists but the action is unknown.                    |
+| `OUTPUT_WRITE_FAILED`     | Output delivery failed or JSON Lines capture exceeded 16 MiB.   |
 | `INTERNAL_ERROR`          | An unexpected internal failure occurred.                        |
 
 ## Config
@@ -113,7 +114,7 @@ registry.
 | --------------------------- | ------------------------------------------------------------------ |
 | `DOCUMENT_INPUT_TOO_LARGE`  | The document or extracted text exceeds the safety limit.           |
 | `DOCUMENT_TEXT_UNAVAILABLE` | The PDF has no extractable text layer; OCR is required.            |
-| `DATA_INPUT_TOO_LARGE`      | The dataset exceeds the supported input or table size.             |
+| `DATA_INPUT_TOO_LARGE`      | The input, table or worksheet label expansion exceeds its limit.   |
 | `AI_REQUEST_CANCELLED`      | The caller cancelled the AI request; partial output is incomplete. |
 
 ## Metadata and teaching reads

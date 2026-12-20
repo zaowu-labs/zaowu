@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.zaowu.dev/zaowu.command.doc-search-jsonl.schema.json",
+  "title": "ZaoWu Doc Search JSON Lines record",
+  "type": "object",
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "schemaVersion", "command", "filePath", "keyword"],
+      "properties": {
+        "type": {
+          "const": "start"
+        },
+        "schemaVersion": {
+          "const": 1
+        },
+        "command": {
+          "const": "doc search"
+        },
+        "filePath": {
+          "type": "string"
+        },
+        "keyword": {
+          "type": "string",
+          "minLength": 1
+        },
+        "joinLines": {
+          "const": true
+        },
+        "radius": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5
+        },
+        "wholeWord": {
+          "const": true
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "line", "text"],
+      "properties": {
+        "type": {
+          "const": "match"
+        },
+        "line": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "text": {
+          "type": "string"
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "section": {
+          "type": "string"
+        },
+        "endLine": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "line", "text"],
+      "properties": {
+        "type": {
+          "const": "context"
+        },
+        "line": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "text": {
+          "type": "string"
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "section": {
+          "type": "string"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "status", "matches", "context"],
+      "properties": {
+        "type": {
+          "const": "summary"
+        },
+        "status": {
+          "const": "ok"
+        },
+        "matches": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "context": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    }
+  ]
+}

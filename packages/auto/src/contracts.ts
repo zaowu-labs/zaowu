@@ -65,11 +65,16 @@ export interface AutomationRunResult {
   plannedSteps?: AutomationPlanStep[];
 }
 
-export interface AutomationExecutionReceipt {
+/** Only an execution error can include failed or unattempted steps. */
+export interface AutomationExecutionReceipt extends WorkflowErrorReceipt {
+  status: 'executed' | 'skipped' | 'blocked';
+}
+
+export interface WorkflowErrorReceipt {
   index: number;
   name: string;
   action: AutomationPlanStep['action'];
-  status: 'executed' | 'skipped' | 'blocked';
+  status: 'executed' | 'skipped' | 'blocked' | 'failed' | 'not-run';
   detail: string;
   targetPath?: string;
   contentSha256?: string;

@@ -1,3 +1,4 @@
+import { displayText } from './terminal.js';
 import path from 'node:path';
 /**
  * Shared utilities used across all domain handler modules.
@@ -6,13 +7,7 @@ import path from 'node:path';
  * per-domain handler files while sharing common helper logic.
  */
 
-import {
-  resolveAIModel,
-  resolveAIProviderNetworkTarget,
-  validateAIProviderConfig,
-  type AIProviderDescriptor,
-} from '@zaowu-labs/ai';
-import { loadOptionalResolvedConfig } from '@zaowu-labs/config';
+import type { loadOptionalResolvedConfig } from '@zaowu-labs/config';
 import {
   assertOperationPlanFingerprint as assertOperationPlanFingerprintFromCore,
   createContentOperationSubjects,
@@ -35,6 +30,7 @@ export {
   type OperationPlan,
 };
 export { getValue, hasFlag };
+export { getValues } from './args.js';
 
 // Note: `--dry-run` is deliberately absent here. It is fully absorbed at the
 // dispatch layer (`run.ts` computes `yes = --yes && !--dry-run`), so handlers
@@ -47,6 +43,9 @@ export interface DomainHandlerContext {
   yes: boolean;
   parsed: ParsedArgs;
   commandRunner: CommandRunner;
+  /** Already escaped, including the final newline. Only the executable supplies this sink. */
+  writeReport?: (chunk: string) => Promise<void>;
+  onJsonl?: CliExecutionOptions['onJsonl'];
   onChunk?: (chunk: string) => void;
   signal?: AbortSignal;
   stdin?: CliExecutionOptions['stdin'];
@@ -56,48 +55,6 @@ export type DomainActionHandler = (
   args: readonly string[],
   context: DomainHandlerContext
 ) => Promise<CliResult>;
-
-export interface ResolvedAiProvider {
-  providerId: string;
-  requestedModel?: string;
-  provider: AIProviderDescriptor;
-  resolvedModel: string;
-  networkTarget?: string;
-}
-
-/**
- * Resolves the AI provider for a command: explicit `--provider` first, then
- * `ai.provider` from the resolved project config, then the default provider.
- * Shared by every AI-driven command so `zw ai ask`, `zw dev --ai`, and
- * `zw doctor` cannot disagree about which provider a project is configured
- * to use.
- */
-export const resolveAiProvider = async (
-  context: DomainHandlerContext
-): Promise<ResolvedAiProvider> => {
-  let providerId = getValue(context.parsed, '--provider');
-
-  if (!providerId) {
-    const config = await (context.readPreferences?.() ?? loadOptionalResolvedConfig(context.cwd));
-    providerId = config?.config.ai.provider ?? undefined;
-  }
-
-  const requestedModel = getValue(context.parsed, '--model');
-  const provider = validateAIProviderConfig(providerId).provider;
-
-  return {
-    providerId: provider.id,
-    requestedModel,
-    provider,
-    resolvedModel: resolveAIModel(provider, { model: requestedModel }),
-    networkTarget: provider.network ? resolveAIProviderNetworkTarget(provider.id) : undefined,
-  };
-};
-
-export const providerSetupHint = (provider: AIProviderDescriptor): string[] =>
-  provider.configured
-    ? []
-    : [`Before confirming, set ${provider.requiredEnv.join(', ')} in your environment.`];
 
 export const resolveFileTarget = (
   context: Pick<DomainHandlerContext, 'cwd'>,
@@ -254,8 +211,10 @@ export const formatFinding = (finding: {
 }): string => {
   const fileLocation =
     finding.filePath && finding.line !== undefined
-      ? `${finding.filePath}:${finding.line}`
-      : finding.filePath;
+      ? `${displayText(finding.filePath)}:${finding.line}`
+      : finding.filePath
+        ? displayText(finding.filePath)
+        : undefined;
   const location = [fileLocation, finding.hunkHeader].filter(Boolean).join(' ');
   const risk = [finding.severity, finding.priority, finding.category].filter(Boolean).join('/');
 

@@ -305,7 +305,12 @@ describe('auto domain', () => {
           contentSha256: expect.stringMatching(/^[a-f0-9]{64}$/),
           policyDecision: 'allowed',
           operationPlan: {
-            subjects: [expect.stringMatching(/^content-sha256:[a-f0-9]{64}$/), 'content-length:11'],
+            subjects: [
+              'action:writeFile',
+              'policy:allowed',
+              expect.stringMatching(/^content-sha256:[a-f0-9]{64}$/),
+              'content-length:11',
+            ],
             writes: [path.resolve('workflows', 'report.txt')],
           },
         },

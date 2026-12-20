@@ -1,4 +1,10 @@
 /* global console, process */
+import './isolate-fixture-git.mjs';
+import { fixtureEnvironment } from './fixture-environment.mjs';
+import { verifyData } from './installed/data.mjs';
+import { verifyDocuments } from './installed/documents.mjs';
+import { verifyReview } from './installed/review.mjs';
+import { writeDocxFixture } from './evaluation/formats.mjs';
 import { execFileSync } from 'node:child_process';
 import {
   mkdirSync,
@@ -9,7 +15,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -19,6 +25,15 @@ const { version: expectedVersion, packageManager } = JSON.parse(
   readFileSync(path.join(root, 'package.json'), 'utf8')
 );
 const scratch = mkdtempSync(path.join(tmpdir(), 'zaowu-pack-install-'));
+const home = path.join(scratch, 'home');
+const cliEnv = fixtureEnvironment(home);
+// Keep the installed package manager available when the CLI home changes.
+cliEnv.COREPACK_HOME ??= path.join(
+  process.env.XDG_CACHE_HOME ??
+    process.env.LOCALAPPDATA ??
+    path.join(homedir(), process.platform === 'win32' ? 'AppData/Local' : '.cache'),
+  'node/corepack'
+);
 const appDir = path.join(scratch, 'app');
 const tarballDir = path.join(appDir, 'tarballs');
 const packageNamesByTarballPrefix = new Map([
@@ -40,13 +55,21 @@ const getCorepackCommand = (args) =>
     ? { command: 'cmd.exe', args: ['/d', '/s', '/c', 'corepack', ...args] }
     : { command: 'corepack', args };
 
+/**
+ * @param {string[]} args
+ * @param {{ cwd?: string, capture?: boolean, input?: string }} [options]
+ */
 const run = (args, options = {}) => {
   const corepack = getCorepackCommand(args);
 
   return execFileSync(corepack.command, corepack.args, {
     cwd: options.cwd ?? root,
+    env: options.capture ? cliEnv : process.env,
     encoding: 'utf8',
-    stdio: options.capture ? ['ignore', 'pipe', 'pipe'] : 'inherit',
+    input: options.input,
+    stdio: options.capture
+      ? [options.input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe']
+      : 'inherit',
   });
 };
 
@@ -62,48 +85,6 @@ const verifyInstalledWorkflows = (zw) => {
     matches[0]?.helpCommand === 'zw help data sample',
     'Installed help must find a task in Chinese.'
   );
-  writeFileSync(
-    path.join(appDir, 'orders.json'),
-    '[{"id":9007199254740993,"quantity":"1,000"},{"id":9007199254740992,"quantity":"2,000"}]'
-  );
-  const sample = JSON.parse(zw(['data', 'sample', 'orders.json', '--json']));
-  const analysis = JSON.parse(zw(['data', 'analyze', 'orders.json', '--json']));
-  assert(
-    sample.rows[0].id === '9007199254740993',
-    'Installed data sample must retain the exact order ID.'
-  );
-  assert(
-    analysis.precisionExcludedByColumn.id === 1 &&
-      analysis.numericColumns.find((c) => c.column === 'quantity')?.average === 1500,
-    'Installed analysis must report precision exclusions and aggregate grouped quantities.'
-  );
-
-  writeFileSync(path.join(appDir, 'source.html'), '<p>See <a href="./orders">orders</a>.</p>');
-  assert(
-    JSON.parse(zw(['doc', 'extract', 'source.html', '--json'])).links[0] === './orders',
-    'Installed extraction must preserve the relative anchor.'
-  );
-  assert(
-    zw(['doc', 'convert', 'source.html', '--raw']) === 'See [orders](./orders).',
-    'Installed conversion must preserve the linked label.'
-  );
-
-  writeFileSync(path.join(appDir, 'weekly.txt'), '本周完成了表格导入功能，修复了两个数据错误。');
-  assert(
-    JSON.parse(zw(['doc', 'summary', 'weekly.txt', '--json'])).wordCount > 8,
-    'Installed summaries must segment unspaced Chinese prose.'
-  );
-
-  writeFileSync(path.join(appDir, 'zw.yml'), 'defaults:\n  output: json\n', { flag: 'wx' });
-  assert(
-    JSON.parse(zw(['data', 'sample', 'orders.json'])).columns[0] === 'id',
-    'Installed samples must honor project JSON preferences.'
-  );
-  assert(
-    zw(['data', 'sample', 'orders.json', '--human']).includes(' | '),
-    'The human override must show a readable table.'
-  );
-
   const quiz = JSON.parse(zw(['teach', 'quiz', 'Git staging', '--count', '5', '--json']));
   assert(
     quiz.source.kind === 'topic' &&
@@ -112,6 +93,11 @@ const verifyInstalledWorkflows = (zw) => {
       quiz.shortfallReason,
     'Installed quiz must explain the shortfall.'
   );
+
+  // The data suite deliberately sets a project output preference at the end.
+  verifyDocuments(zw, appDir, root);
+  verifyReview(zw, appDir);
+  verifyData(zw, appDir, root);
 };
 
 const verifyNpmGlobalInstall = (tarballs) => {
@@ -151,7 +137,7 @@ const verifyNpmGlobalInstall = (tarballs) => {
     execFileSync('zw', args, {
       cwd: appDir,
       encoding: 'utf8',
-      env: { ...process.env, PATH: [bin, runtime, '/usr/bin', '/bin'].join(path.delimiter) },
+      env: { ...cliEnv, PATH: [bin, runtime, '/usr/bin', '/bin'].join(path.delimiter) },
       input,
       stdio: [input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'],
     });
@@ -192,8 +178,10 @@ const verifyNpmGlobalInstall = (tarballs) => {
 };
 
 try {
+  mkdirSync(home);
   mkdirSync(appDir, { recursive: true });
   mkdirSync(tarballDir, { recursive: true });
+  await writeDocxFixture(path.join(appDir, 'fields.docx'), 'Rename sample_id to run_id.');
 
   run(['pnpm', '--filter', './packages/*', 'pack', '--pack-destination', tarballDir]);
 
@@ -266,8 +254,8 @@ try {
       'Packed CLI doctor should return a known status.'
     );
 
-    verifyInstalledWorkflows((args) =>
-      run(['pnpm', 'exec', 'zw', ...args], { cwd: appDir, capture: true })
+    verifyInstalledWorkflows((args, input) =>
+      run(['pnpm', 'exec', 'zw', ...args], { cwd: appDir, capture: true, input })
     );
     console.log('ZaoWu packed CLI install: ok');
   }

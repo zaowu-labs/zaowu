@@ -32,6 +32,9 @@ confirmation command to send the request.
   when the command includes a prompt.
 - Content is UTF-8 text. Invalid UTF-8, NUL bytes, and inputs larger than the
   existing combined 200,000-character limit fail before contacting a provider.
+- JavaScript callers may provide byte or string chunks. A character split
+  between adjacent strings must survive, including across empty chunks.
+  Reject incomplete surrogate pairs before sending, writing or fingerprinting.
 - A prompt is optional. Provided text is labeled as standard input in the
   model request, with its line breaks and whitespace preserved.
 

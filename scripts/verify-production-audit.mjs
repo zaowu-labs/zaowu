@@ -1,4 +1,5 @@
 /* global console, process */
+import { rejectedOutput } from './rejected-output.mjs';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { URL } from 'node:url';
@@ -20,8 +21,7 @@ try {
     maxBuffer: 10 * 1024 * 1024,
   });
 } catch (error) {
-  if (error.status !== 1 || !error.stdout) throw error;
-  output = error.stdout;
+  output = rejectedOutput(error);
 }
 const { accepted, rejected } = evaluateProductionAudit(JSON.parse(output), policy.exceptions);
 

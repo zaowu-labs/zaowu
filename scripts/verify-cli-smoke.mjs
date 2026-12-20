@@ -1,4 +1,6 @@
 /* global console */
+import './isolate-fixture-git.mjs';
+import { fixtureEnvironment } from './fixture-environment.mjs';
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -10,11 +12,14 @@ import process from 'node:process';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const cliEntry = path.join(root, 'packages', 'cli', 'dist', 'index.js');
 const scratch = mkdtempSync(path.join(tmpdir(), 'zaowu-smoke-'));
+const home = path.join(scratch, 'home');
+const env = fixtureEnvironment(home);
 const examples = path.join(root, 'examples');
 
 const run = (args, options = {}) => {
   const output = execFileSync('node', [cliEntry, ...args], {
     cwd: options.cwd ?? scratch,
+    env,
     encoding: 'utf8',
     input: options.input,
     stdio: [options.input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'],
@@ -36,6 +41,7 @@ const assert = (condition, message) => {
 const runWithClosedReader = async (args, stream = 'stdout') => {
   const child = spawn(process.execPath, [cliEntry, ...args], {
     cwd: scratch,
+    env,
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   const finished = once(child, 'close');
@@ -50,6 +56,7 @@ const runWithClosedReader = async (args, stream = 'stdout') => {
 };
 
 try {
+  mkdirSync(home);
   const version = run(['--version', '--json'], { json: true });
   assert(version.schemaVersion === 1, 'version JSON should expose result schema version');
   assert(version.status === 'ok', 'version JSON should be ok');
@@ -174,7 +181,7 @@ try {
   const rawAnswer = execFileSync(
     process.execPath,
     [cliEntry, 'ai', 'ask', '--stdin', '--provider', 'echo', '--raw'],
-    { cwd: scratch, input: rawInput, encoding: 'utf8' }
+    { cwd: scratch, env, input: rawInput, encoding: 'utf8' }
   );
   assert(
     rawAnswer.startsWith('This is the local echo provider.'),

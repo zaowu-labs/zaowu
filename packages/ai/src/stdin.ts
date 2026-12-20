@@ -1,5 +1,5 @@
 import type { Readable } from 'node:stream';
-import { ZaoWuError } from '@zaowu-labs/core';
+import { createInputEncoder, ZaoWuError } from '@zaowu-labs/core';
 import { assertAIRequestActive, cancelledAIRequest } from './transport.js';
 
 export const DEFAULT_MAX_INPUT_CHARACTERS = 200_000;
@@ -44,20 +44,20 @@ export const readAIStdin = async (input?: Readable, signal?: AbortSignal): Promi
   const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
   const abort = () => input.destroy(cancelledAIRequest());
   signal?.addEventListener('abort', abort, { once: true });
-  let byteCount = 0;
   const maxBytes = DEFAULT_MAX_INPUT_CHARACTERS * 4;
+  const encoder = createInputEncoder(maxBytes, invalidStdin, () =>
+    stdinTooLarge(`Standard input exceeds ${maxBytes} bytes.`)
+  );
   let text = '';
   try {
     for await (const chunk of input) {
-      const bytes = typeof chunk === 'string' ? Buffer.from(chunk) : chunk;
-      if (!(bytes instanceof Uint8Array)) throw invalidStdin();
-      byteCount += bytes.byteLength;
-      if (byteCount > maxBytes) throw stdinTooLarge(`Standard input exceeds ${maxBytes} bytes.`);
+      const bytes = encoder.read(chunk);
       if (bytes.includes(0)) throw invalidStdin();
       text += decoder.decode(bytes, { stream: true });
       if (text.length > DEFAULT_MAX_INPUT_CHARACTERS) throw stdinTooLarge();
     }
     assertAIRequestActive(signal);
+    encoder.finish();
     text += decoder.decode();
     assertAIStdinText(text);
     return text;

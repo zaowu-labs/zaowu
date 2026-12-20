@@ -29,7 +29,13 @@ export type AIFetcher = (
   }
 ) => Promise<AIFetchResponse>;
 
+export interface AIRequestTarget {
+  readonly providerId: string;
+  readonly resolvedModel: string;
+  readonly networkTarget?: string;
+}
 export interface AIAskRequest {
+  expectedTarget?: AIRequestTarget;
   prompt: string;
   provider?: string | null;
   model?: string;

@@ -32,6 +32,47 @@
     },
     "method": {
       "const": "extractive"
+    },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["line", "text"],
+        "properties": {
+          "line": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "endLine": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "text": {
+            "type": "string"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "section": {
+            "type": "string"
+          },
+          "partial": {
+            "type": "boolean"
+          }
+        }
+      },
+      "maxItems": 10
+    },
+    "focus": {
+      "type": "string"
+    },
+    "wholeWord": {
+      "const": true
     }
+  },
+  "dependentRequired": {
+    "wholeWord": ["focus", "evidence"]
   }
 }

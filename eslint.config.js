@@ -22,6 +22,9 @@ export default [
     rules: {
       ...tsPlugin.configs.recommended.rules,
       'no-undef': 'off',
+      // Use the TypeScript-aware check so overload signatures share one implementation.
+      'no-redeclare': 'off',
+      '@typescript-eslint/no-redeclare': 'error',
       '@typescript-eslint/no-explicit-any': 'warn',
       '@typescript-eslint/no-unused-vars': [
         'error',

@@ -64,3 +64,42 @@ test('rejects internal dependencies from another release', () => {
     /release version/
   );
 });
+
+const documentPackage = {
+  name: '@zaowu-labs/doc',
+  version: expected.version,
+  exports: {
+    '.': { types: './dist/index.d.ts', import: './dist/index.js' },
+    './domain': { types: './dist/domain.d.ts', import: './dist/domain.js' },
+  },
+  files: ['dist', 'native/scan.swift', 'README.md'],
+};
+const documentFiles = [
+  'package/dist/domain.js',
+  'package/dist/domain.d.ts',
+  'package/native/scan.swift',
+];
+test('requires secondary entry points, declarations and the native scan helper', () => {
+  const complete = [...entries, ...documentFiles];
+  assert.doesNotThrow(() => assertPublishablePackage(documentPackage, complete, documentPackage));
+  for (const file of documentFiles) {
+    const incomplete = complete.filter((path) => path !== file);
+    assert.throws(
+      () => assertPublishablePackage(documentPackage, incomplete, documentPackage),
+      /Tarball is missing/
+    );
+  }
+});
+
+test('rejects a repacked manifest that hides an omitted export, binary or helper', () => {
+  for (const { pkg, key } of [
+    { pkg: documentPackage, key: 'exports' },
+    { pkg: documentPackage, key: 'files' },
+    { pkg: manifest, key: 'bin' },
+  ]) {
+    assert.throws(
+      () => assertPublishablePackage({ ...pkg, [key]: undefined }, entries, pkg),
+      /must match its workspace/
+    );
+  }
+});

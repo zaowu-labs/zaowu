@@ -108,15 +108,27 @@ importers:
       jszip:
         specifier: ^3.10.1
         version: 3.10.1
+      saxes:
+        specifier: ^6.0.0
+        version: 6.0.0
       xlsx:
         specifier: https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz
         version: https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz
 
   packages/dev:
     dependencies:
+      '@lezer/python':
+        specifier: 1.1.22
+        version: 1.1.22
+      '@types/node':
+        specifier: 20.19.41
+        version: 20.19.41
       '@zaowu-labs/core':
         specifier: workspace:*
         version: link:../core
+      typescript:
+        specifier: 5.9.3
+        version: 5.9.3
 
   packages/doc:
     dependencies:
@@ -132,6 +144,9 @@ importers:
       pdf-parse:
         specifier: ^2.4.5
         version: 2.4.5
+      pdfjs-dist:
+        specifier: 5.4.296
+        version: 5.4.296
 
   packages/plugin:
     dependencies:
@@ -538,6 +553,30 @@ packages:
     resolution:
       {
         integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==,
+      }
+
+  '@lezer/common@1.5.7':
+    resolution:
+      {
+        integrity: sha512-3+3PN+M/3xSjrlQz8/wBPOl+JYGJ+G37ZszHfnhphFwj41qPUPxsz4WEic3ZyVpL23rX1qefaGqz0lA7jGUqwg==,
+      }
+
+  '@lezer/highlight@1.2.5':
+    resolution:
+      {
+        integrity: sha512-O1GMVKgtf5YspFaRzpmqkVgMtIk2HG9uMAbH6wdAIdNh3TVzCsch/+cRi+6l2//UGDKe6NB9BW3cvuR5ezMQ0w==,
+      }
+
+  '@lezer/lr@1.4.14':
+    resolution:
+      {
+        integrity: sha512-f1RBJ41YrcpBXZZyQ29T47mF0QiMlkyPzmAfjejqBIl4pbtsF2lXMVcxI6KR4JjDvT4Jn3Jl2KlQECP74L8r3Q==,
+      }
+
+  '@lezer/python@1.1.22':
+    resolution:
+      {
+        integrity: sha512-GWrnkZE2KAHPIcuMXiWlYsqR8yMj/1Nb2zQCeA4KpdmQWoJLPnXAVHRL2sZlJVCsgEfgAuyQF/n2hVmPyn7zEw==,
       }
 
   '@napi-rs/canvas-android-arm64@0.1.80':
@@ -2058,6 +2097,13 @@ packages:
         integrity: sha512-Gd2UZBJDkXlY7GbJxfsE8/nvKkUEU1G38c1siN6QP6a9PT9MmHB8GnpscSmMJSoF8LOIrt8ud/wPtojys4G6+g==,
       }
 
+  saxes@6.0.0:
+    resolution:
+      {
+        integrity: sha512-xAg7SOnEhrm5zI3puOOKyy1OMcMlIJZYNJY7xLBwSze0UjhPLnWfj2GF2EpT0jmzaJKIWKHLsaSSajf35bcYnA==,
+      }
+    engines: { node: '>=v12.22.7' }
+
   semver@7.8.1:
     resolution:
       {
@@ -2370,6 +2416,12 @@ packages:
     engines: { node: '>=0.8' }
     hasBin: true
 
+  xmlchars@2.2.0:
+    resolution:
+      {
+        integrity: sha512-JZnDKK8B0RCDw84FNdDAIpZK+JuJw+s7Lz8nksI7SIuU3UXJJslUthsi+uWBUYOwPFwW7W7PRLRfUKpxjtjFCw==,
+      }
+
   yaml@2.9.0:
     resolution:
       {
@@ -2563,6 +2615,22 @@ snapshots:
     dependencies:
       '@jridgewell/resolve-uri': 3.1.2
       '@jridgewell/sourcemap-codec': 1.5.5
+
+  '@lezer/common@1.5.7': {}
+
+  '@lezer/highlight@1.2.5':
+    dependencies:
+      '@lezer/common': 1.5.7
+
+  '@lezer/lr@1.4.14':
+    dependencies:
+      '@lezer/common': 1.5.7
+
+  '@lezer/python@1.1.22':
+    dependencies:
+      '@lezer/common': 1.5.7
+      '@lezer/highlight': 1.2.5
+      '@lezer/lr': 1.4.14
 
   '@napi-rs/canvas-android-arm64@0.1.80':
     optional: true
@@ -3457,6 +3525,10 @@ snapshots:
 
   safe-buffer@5.1.2: {}
 
+  saxes@6.0.0:
+    dependencies:
+      xmlchars: 2.2.0
+
   semver@7.8.1: {}
 
   setimmediate@1.0.5: {}
@@ -3620,6 +3692,8 @@ snapshots:
   wrappy@1.0.2: {}
 
   xlsx@https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz: {}
+
+  xmlchars@2.2.0: {}
 
   yaml@2.9.0: {}
 

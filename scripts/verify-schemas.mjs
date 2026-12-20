@@ -47,7 +47,10 @@ assert(
   schemas.plugin.properties.schemaVersion.const === 1,
   'Plugin schema should pin schemaVersion 1.'
 );
-assert(schemas.workflow.properties.steps.type === 'array', 'Workflow schema should describe steps.');
+assert(
+  schemas.workflow.properties.steps.type === 'array',
+  'Workflow schema should describe steps.'
+);
 
 const validators = {
   config: ajv.compile(schemas.config),

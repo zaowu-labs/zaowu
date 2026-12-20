@@ -2,6 +2,136 @@
 
 ## Unreleased
 
+## 2.0.0 - 2026-12-20
+
+### Upgrading from 1.x
+
+All 11 public packages now use version 2.0.0. [Read the migration guide](docs/UPGRADING_2.md) before reusing automation. The public TypeScript contracts now require `sha256-v2` for new plans and include `OUTPUT_WRITE_FAILED` and `jsonl` in the error and data format unions. Existing command names and the JSON envelope version are unchanged.
+
+### Highlights
+
+- Review package exports, locate changed declarations and find lost optional fields shared by untagged variants, including asynchronous results. Independent downstream TypeScript builds check these cases in CI.
+- Follow evidence from a document or worksheet to individual values. Markdown tables preserve JSON backslashes in inline code and keep columns aligned around escaped backticks.
+- Compare two JSON sources with `zw data compare --json-types` to catch type changes and distinguish absent fields, nulls and empty strings. The report includes type information for keys and changed cells. JSON Lines also carries the types of added and removed row values.
+- Reject package archives with missing domain entry points, declarations or the bundled macOS scan helper before publishing.
+- Verify installation instructions and both getting-started guides in native Safari on a hosted Mac before release.
+
+### Detailed changes
+
+- Report invalid or missing CLI version metadata with reinstall guidance. A damaged installation previously reported a fixed older version.
+- Follow public field changes across exports with `zw dev review --public-api`. Inspect both declaration locations and direct type aliases. A removed optional property and a separate assignment failure can now produce two findings on the same export.
+- Pass old saved plans to the verification API and receive a migration error on confirmation. Malformed plans and blank approval strings now fail validation. Generate a new preview before confirming.
+- Distinguish non-breaking and other Unicode spaces from ordinary spaces in readable review paths, document changes and table values. JSON preserves the original characters.
+
+- Find simultaneous edits to numeric limits and comparison operators on the same line. Review shows the related warnings together. Strict checks may now fail on a compound guard that previously passed.
+- Locate the changed characters on long document lines and in truncated data previews. Keep original evidence available through JSON Lines. Escape invisible direction and terminal controls in readable comparisons.
+
+- Detect missing optional properties in tagged public results after readers narrow the branch. Match by declared tag values, keep those values private and deduplicate repeated field paths.
+
+- Reserve literal source headers before assigning generated names. With `ms,ms,ms_2`, select `ms_3` for the second column and `ms_2` for the third. With JSON fields `" amount "` and `"amount"` the exact spelling keeps `amount`. Scripts using previously generated selectors should check `zw data inspect <file> --json` for `headerAdjustments` before rerunning. Recreate saved cleaning previews when the exported header changes.
+- Identify ambiguous document headers by column and malformed CSV by input, physical line range and field. A failed comparison writes no partial stream.
+
+- Locate nested optional properties removed from public results, including arrays and simple promise returns. Show up to five member paths together without inflating strict review counts.
+- Reject stale saved operation plans and inconsistent workflow steps before writes. Keep failure-only step statuses on the execution error and preserve the 1.4.0 three-state receipt type for completed runs.
+
+- Warn when a package change only removes tests, edits comments or updates fixtures. Identify added static JS/TS test skips with line evidence.
+- Preserve Unicode identifiers from UTF-8 and byte-order-marked UTF-16 Word and Excel XML. Stop on corrupt text before a comparison or export can report misleading results.
+
+- Keep a missing observation when its only cell is an error or an uncached formula. Ordered analysis reports the gap and excludes pairs across it.
+
+- Read multiple XLSX heading rows with `--header-rows` and compare against a separately selected `--against-header-rows`. Inspect original labels, locate field exceptions by cell and reject incomplete worksheet ranges before returning partial results.
+
+- Show repeated matching lines in local reviews and commit previews. Large reviews separate line warnings from large hunks and group public API guidance by change. With `--impact`, find imported Node operations outside the patch context.
+
+- Check local callers with the Node 20 and browser declarations selected by their package. Keep DOM references scoped to their consumers.
+
+- Keep earlier `DataAnalyzeResult` objects usable. Current analysis functions return `DataAnalysisReport` with required quality and distribution statistics.
+
+- Preserve Unicode characters split across JavaScript string chunks in AI and data input. Reject malformed chunks before approving a request or using a partial table.
+
+- Check public type-only declarations in both directions and verify exported values with `zw dev review --public-api`. Find removed optional properties, lost generic defaults and tightened type constraints. JSON reports separate counts for types, values and callable exports.
+
+- Locate optional JS/TS calls and visible Node import aliases in local code review. Skip function declarations and method signatures when checking file, network and process operations.
+
+- Check merged cells across worksheets and documents. Warn about unfilled groups and reject shared measurements in selected columns. Repeat a verified vertical worksheet label with `--fill-merged` for grouping, filtering or matching a composite key.
+
+- Compare public functions with Node 20 and browser declarations selected per entry. Detect lost calls on inferred platform aliases and report the standard libraries used.
+- Check public JS/TS entry points with `zw dev review --public-api`. Report removed imports, lost value or type exports, calls that no overload accepts and incompatible callable types, even without an in-repository caller. Follow parameter positions and nested field paths to the changed contract. Strict mode accounts for incomplete checks separately.
+
+- Analyze batch means with `zw data analyze --metric score --weight samples`. Compare weighted and equal-row trends, check changes in sample shares and trace each kind of exclusion to its source.
+
+- Follow function-local Python imports and sibling helpers in guarded standalone scripts with `zw dev review --impact`. Catch broken argument forwarding when no expansion can bind. Report the calls that still need manual review and preserve strict counts.
+
+- Compare extracted document revisions with `zw doc compare`. Report original lines and PDF pages, merge overlapping context and support strict CI decisions in human, JSON and JSON Lines output.
+
+- Catch new disjoint comparisons and incompatible TypeScript switch cases in `zw dev review --impact`.
+- Use `--whole-word` in document search and focused summaries to distinguish similar names.
+- Select records with repeatable `--where name=value` in `zw data analyze`. Preserve original record numbers, source locations and sequence gaps in filtered reports. Require explicit expansion when selecting a vertically merged document label.
+
+- Emit ordinary search reports incrementally from one document snapshot. Deliver a structured `OUTPUT_WRITE_FAILED` when a JSON destination runs out of space. Early reader closure stays quiet.
+- Distinguish literal Git command comparisons from direct subprocess calls in local review. Recognize argument arrays formatted across consecutive added lines.
+- Isolate the JSON contract suites from user preferences and verify stream totals and strict decisions against the underlying records.
+
+- Detect broken indexed access, tuple bounds and read-only writes in `zw dev review --impact`.
+- Use native Word structure for literal field names, hyperlinks and headings. DOCX and HTML searches now match plain text. Word line numbers may change because Markdown table separators are excluded.
+- Pair renamed keys and values explicitly with `zw data compare --map-column old=new`. Local verification includes a migration through all three commands.
+
+- Identify signed decimal and scientific comparison limits in local JS/TS and Python review. Retain nearby comment context while preserving changed ranges.
+- Cite the physical page on every PDF search hit and exclude generated separators from search, context and word counts.
+- Read JSON Lines in table inspection, sampling, schema inference, analysis and comparison. Repeated top-level fields in a JSON record now fail instead of keeping the last value.
+- Run an offline calibration workflow in verification and CI. Its three results remain separate from the task and history suites.
+
+- Match records by multiple columns with repeated `--key` in `zw data compare`. Locate both sides of duplicate identities and project a selected vertical document label.
+- Give document tables explicit header depth for inspection, CSV export, analysis and comparison. Preserve physical row positions under merged headings.
+- Check up to 2,048 source and configuration files per Git snapshot with the existing 8 MiB content limit. Reject oversized sources even when there is no diff.
+- Check Python calls with fixed tuple, list and dictionary expansions. Count generator arguments once and explain up to ten skipped sites.
+
+- Detect new nullable accesses, optional calls and missing required returns in `zw dev review --impact`.
+- Reuse search boundaries for phrases split across prose lines in `zw doc summary --focus`.
+- Compute trend comparisons before rounding. Show change, missing days and separate contributions from within-group changes and shifts in group shares.
+
+- Start large reviews with counts and up to five locations to inspect. Keep every high-priority location and show repeated guidance once.
+- Count the last document line once when a file ends with a newline. Keep real blank lines in summaries and search context.
+- Stream complete search evidence and comparison differences with `zw doc search --jsonl` and `zw data compare --jsonl`. Detect interrupted exports by checking for the final summary.
+
+- Include standalone source edits in local JS/TS review. Identify conflicting declarations and report independently checked files separately from callers.
+- Find wrapped phrases in Markdown, text and PDF with `zw doc search --join-lines`. Keep original lines, sections and pages.
+- Show saved formula availability and error cells on the selected worksheet. Refuse lossy cleaning and comparisons when a result is missing. Compare expressions in two XLSX files with `zw data compare --formulas`.
+
+- Check untracked modules before staging with `zw dev review --worktree --impact --include-untracked`.
+- Compare two data files, worksheets or document tables by key with `zw data compare` and trace differences back to both sources.
+
+- Check direct Python calls across tracked modules with `zw dev review --impact` and flag changes to simple Python conditions.
+- Select consecutive PDF tables with `--table 2-4`, export one CSV header and trace analysis results to original pages and cells.
+- Report Spearman rank correlation alongside Pearson. Correct rounding near outlier fences and in correlations of large-offset decimal measurements.
+
+- Find caller-only regressions in local JS/TS imports and surface parse errors during impact review. Preserve coverage warnings where the previous revision cannot establish whether a diagnostic is new.
+- Add opt-in alignment inference with `--borderless` in PDF table inspection and direct analysis. Label inferred grids.
+- Compare group mix at the first and last observed days. Report sample standard deviation, decimal means and opt-in lag-one autocorrelation for ordered measurements.
+
+- Review committed branch changes with `zw dev review --base <ref>`. Compare from the unique shared ancestor without staging or fetching.
+- Inspect ruled text PDF tables by page. Analyze a selected PDF, DOCX, Markdown or HTML table directly with `zw data analyze <file> --table N --trace` and locate exceptions in the source document.
+
+- Pipe tables from Markdown, HTML and DOCX to analysis. Inspect merged cells or repeat one named vertical label with `zw doc tables --raw --fill-merged`.
+- Accept CSV, TSV and JSON on `zw data analyze --stdin`. Link exception examples to lines, sheet rows and JSON positions with `--trace`.
+- Add CI exit checks to local review. Track direct tsconfig path mappings and identify new caller errors by location, including identical messages at different sites.
+- Keep library entry points limited to public exports. Check static dependency cycles, package boundaries and reverse imports in CI.
+
+- Check tracked JS/TS callers, including re-exports, with `zw dev review --impact`.
+- Preview local OCR for PDF, PNG and JPEG with `zw doc scan`. Recognition uses macOS Vision and Swift after confirmation.
+- Read calendar-formatted Excel dates in both date systems. Explain excluded records for each group, trend and correlation.
+- Add `pnpm eval:local` to measure synthetic caller changes, scan accuracy and spreadsheet calculations separately.
+
+- Review JS and TypeScript condition changes, threshold edits and missing awaits with localized test suggestions.
+- Rank local document excerpts, cite extracted lines and PDF pages, and search with merged context windows.
+- Analyze repeated records, quartiles, potential outliers, grouped means, daily trends and paired correlations. Run the offline acceptance suite with `pnpm eval:tasks`.
+
+- Re-preview saved approvals after upgrading. Plan fingerprints now use `sha256-v2` and cover execution order, HTTP method and authorization inputs independently of display copy.
+- Confirm configuration edits against the discovered file, physical location and original contents. Sparse library merges inherit preferences consistently with the CLI.
+- Build AI review and commit summaries, findings and model inputs from a single tracked patch. Disclose paths in human previews and reject model or endpoint changes before sending.
+- Publish complete new outputs without overwriting existing files. Interrupted workflows identify completed, failed, blocked and unattempted steps in human and JSON errors.
+- Load handlers and format readers on demand. Preserve source column order in JSON tables and retain only sampled CSV/TSV records while validating the entire input.
+
 ## 1.4.0 - 2026-12-02
 
 - Find commands by task in Chinese or English with `zw help --search`. Action help now exposes copyable examples and supported options in JSON.

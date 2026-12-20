@@ -26,7 +26,14 @@ afterEach(async () => {
 const run = (...args: string[]) => executeCli(args, { cwd });
 
 it.each([
+  ['多层表头', undefined, 'zw doc tables'],
+  ['Excel 多层表头', undefined, 'zw data inspect'],
+  ['XLSX header rows', 'data', 'zw data inspect'],
   ['表格抽样', undefined, 'zw data sample'],
+  ['比对', undefined, 'zw data compare'],
+  ['公式', undefined, 'zw data compare'],
+  ['跨行搜索', 'doc', 'zw doc search'],
+  ['审查新文件', 'dev', 'zw dev review'],
   ['来源链接', 'doc', 'zw doc extract'],
   ['links', 'doc', 'zw doc extract'],
   ['spreadsheet sample', undefined, 'zw data sample'],
@@ -51,6 +58,21 @@ it.each([
     expect(await readdir(cwd)).toEqual([]);
   }
 );
+
+it.each([
+  ['审查新文件', '--worktree --impact --include-untracked'],
+  ['new files', '--worktree --impact --include-untracked'],
+  ['--include-untracked', '--worktree --impact --include-untracked'],
+  ['分支', '--base main --impact'],
+  ['工作区', '--worktree --impact'],
+  ['callers', '--staged --impact'],
+  ['dev review', '--staged'],
+])('offers a runnable review example for %s in search and help', async (query, args) => {
+  const payload = JSON.parse((await run('help', 'dev', '--search=' + query, '--json')).stdout);
+  const match = payload.matches.find((m: { command: string }) => m.command === 'zw dev review');
+  expect(match.example).toBe('zw dev review ' + args);
+  expect((await run('dev', 'review', '--help')).stdout).toContain(match.example);
+});
 
 it('keeps task search, help and suggestions separate from execution', async () => {
   const miss = await run('help', 'data', '--search', 'totally-absent', '--json');

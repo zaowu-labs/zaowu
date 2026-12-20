@@ -1,6 +1,29 @@
 import assert from 'node:assert/strict';
+import { Buffer } from 'node:buffer';
 import test from 'node:test';
 import { evaluateProductionAudit } from './production-audit-policy.mjs';
+import { rejectedOutput } from './rejected-output.mjs';
+
+test('only an expected non-zero exit with a report can be parsed', () => {
+  const reportError = (status, stdout) =>
+    Object.assign(new Error('child failed'), { status, stdout });
+  for (const stdout of ['{}', Buffer.from('{}')]) {
+    assert.equal(rejectedOutput(reportError(1, stdout)), '{}');
+  }
+  for (const error of [
+    new Error('unable to spawn'),
+    reportError(null, '{}'),
+    reportError(2, '{}'),
+    reportError(1, ''),
+    reportError(1, Buffer.alloc(0)),
+    reportError(1, null),
+  ]) {
+    assert.throws(
+      () => rejectedOutput(error),
+      (caught) => caught === error
+    );
+  }
+});
 
 const exception = {
   ghsa: 'GHSA-hp3w-g68c-fv3c',

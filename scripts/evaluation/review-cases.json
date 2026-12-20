@@ -1,0 +1,486 @@
+[
+  [
+    "ai/transport.ts:303",
+    "if (failure.retryable && attempt < maxRetries) {",
+    " < ",
+    " <= ",
+    "boundary"
+  ],
+  [
+    "cli/handler-utils.ts:215",
+    "return lines.length > 0 ? lines.join('\\n') : '- none';",
+    " > ",
+    " >= ",
+    "boundary"
+  ],
+  ["dev/sync.ts:300", "if (paths.size > 0) {", " > ", " >= ", "boundary"],
+  ["cli/command-line.ts:33", "return value.length > 0 &&", " > ", " >= ", "boundary"],
+  ["ai/stream.ts:206", "if (eventCharacters > MAX_EVENT_CHARACTERS)", " > ", " >= ", "boundary"],
+  ["doc/html.ts:159", "if (cellsInRow > 0) chunks.push(' | ');", " > ", " >= ", "boundary"],
+  [
+    "auto/index.ts:731",
+    "const contentTooLarge = contentPreview.length > MAX_WRITE_FILE_CHARACTERS;",
+    " > ",
+    " >= ",
+    "boundary"
+  ],
+  [
+    "data/delimited.ts:138",
+    "if (started || current !== '' || cells.values.length > 0) {",
+    " > ",
+    " >= ",
+    "boundary"
+  ],
+  ["doc/index.ts:267", "if (endIndex < 0) {", " < ", " <= ", "boundary"],
+  [
+    "auto/index.ts:114",
+    "if (Number.isInteger(version) && version > 0) {",
+    " > ",
+    " >= ",
+    "boundary"
+  ],
+  [
+    "core/fs.ts:18",
+    "if (stat.size > maxBytes) throw new ZaoWuError(errors.tooLarge);",
+    " > ",
+    " >= ",
+    "boundary"
+  ],
+  [
+    "dev/ai-assist.ts:74",
+    "const truncated = diffText.length > DEV_AI_DIFF_CHARACTER_LIMIT;",
+    " > ",
+    " >= ",
+    "boundary"
+  ],
+  ["cli/terminal.ts:10", "return code <= 159", " <= ", " < ", "boundary"],
+  ["dev/sync.ts:332", "if (risks.length > 0 && !discardLocal) {", " > ", " >= ", "boundary"],
+  [
+    "dev/index.ts:299",
+    "if (summary.categories.workflow > 0 && summary.categories.source === 0) {",
+    " > ",
+    " >= ",
+    "boundary"
+  ],
+  [
+    "dev/sync.ts:93",
+    "if (stat.size > budget.bytes) throw collisionLimitError();",
+    " > ",
+    " >= ",
+    "boundary"
+  ],
+  [
+    "data/input-limits.ts:61",
+    "if (entries.length > 2_000) throw dataTooLarge();",
+    " > ",
+    " >= ",
+    "boundary"
+  ],
+  [
+    "web/index.ts:352",
+    "if (accepted.byteLength < value.byteLength || observedBytes >= maxResponseBytes) {",
+    " >= ",
+    " > ",
+    "boundary"
+  ],
+  [
+    "doc/docx.ts:137",
+    "if (seen.has(id) || seen.size >= MAX_DEPTH) return undefined;",
+    " >= ",
+    " > ",
+    "boundary"
+  ],
+  ["cli/root-doctor.ts:392", "if (optionalFixes.length > 0) {", " > ", " >= ", "boundary"],
+  [
+    "doc/markdown-links.ts:88",
+    "while (pos < input.length && !/[\\s)]/.test(input[pos])) {",
+    " < ",
+    " <= ",
+    "boundary"
+  ],
+  [
+    "cli/command-routing.ts:29",
+    "while (i < word.length && word[i] === name[i]) i++;",
+    " < ",
+    " <= ",
+    "boundary"
+  ],
+  [
+    "ai/transport.ts:49",
+    "if (Number.isFinite(seconds) && seconds >= 0) {",
+    " >= ",
+    " > ",
+    "boundary"
+  ],
+  [
+    "ai/transport.ts:21",
+    "if (normalized.length <= MAX_PROVIDER_STATUS_TEXT_CHARACTERS) {",
+    " <= ",
+    " < ",
+    "boundary"
+  ],
+  [
+    "data/input-limits.ts:17",
+    "if (rows > MAX_DATA_ROWS || columns > MAX_DATA_COLUMNS || (rows + 1) * columns > MAX_DATA_CELLS)",
+    " > ",
+    " >= ",
+    "boundary"
+  ],
+  [
+    "cli/sample-output.ts:45",
+    "if (width > Math.min(availableWidth, 96) || columns.length === 0) {",
+    " > ",
+    " >= ",
+    "boundary"
+  ],
+  [
+    "doc/index.ts:239",
+    "if (end < run.length && /[\\uD800-\\uDBFF]/u.test(run[end - 1])) end--;",
+    " < ",
+    " <= ",
+    "boundary"
+  ],
+  [
+    "ai/stream.ts:101",
+    "if (output.length + text.length > MAX_OUTPUT_CHARACTERS)",
+    " > ",
+    " >= ",
+    "boundary"
+  ],
+  [
+    "cli/terminal.ts:21",
+    "return code < 127 ? character : `\\\\u${code.toString(16).padStart(4, '0')}`;",
+    " < ",
+    " <= ",
+    "boundary"
+  ],
+  ["auto/index.ts:677", "if (missingVariables.length > 0) {", " > ", " >= ", "boundary"],
+  [
+    "config/declared-values.ts:20",
+    "if (key === repairKey || !Object.hasOwn(values, yamlKey)) continue;",
+    " || ",
+    " && ",
+    "logic"
+  ],
+  [
+    "config/index.ts:456",
+    "if (typeof parsed !== 'object' || Array.isArray(parsed)) {",
+    " || ",
+    " && ",
+    "logic"
+  ],
+  [
+    "config/index.ts:963",
+    "const changed = fromVersion !== 1 || stripUtf8Bom(loaded.content) !== content;",
+    " || ",
+    " && ",
+    "logic"
+  ],
+  [
+    "cli/command-routing.ts:150",
+    "if (domain && action && !entry) throw unknownDomainActionError(command, action);",
+    " && ",
+    " || ",
+    "logic"
+  ],
+  [
+    "doc/html.ts:31",
+    "if (!target || /[\\p{Cc}\\\\]/u.test(target)) return;",
+    " || ",
+    " && ",
+    "logic"
+  ],
+  ["data/delimited.ts:90", "if (char === '\\r' && next === '\\n') {", " && ", " || ", "logic"],
+  ["dev/diff.ts:139", "if (line.startsWith(' ') || line === '') {", " || ", " && ", "logic"],
+  [
+    "dev/index.ts:350",
+    "if (code || test || dependency || workflow || config)",
+    " || ",
+    " && ",
+    "logic"
+  ],
+  ["ai/transport.ts:74", "if (status === 401 || status === 403) {", " || ", " && ", "logic"],
+  [
+    "ai/stream.ts:162",
+    "if (block.type === 'text' && block.text) emit(block.text);",
+    " && ",
+    " || ",
+    "logic"
+  ],
+  [
+    "cli/macos-doctor.ts:157",
+    "const version = cli && (await readCliVersion(cli.target));",
+    " && ",
+    " || ",
+    "logic"
+  ],
+  ["doc/docx.ts:194", "if (numId && numId !== '0') {", " && ", " || ", "logic"],
+  ["cli/command-routing.ts:177", "if (domain && !entry)", " && ", " || ", "logic"],
+  [
+    "ai/stream.ts:131",
+    "if (typeof event.done !== 'boolean' || typeof event.response !== 'string')",
+    " || ",
+    " && ",
+    "logic"
+  ],
+  [
+    "config/index.ts:515",
+    "if (value === undefined || value === null || value === '') {",
+    " || ",
+    " && ",
+    "logic"
+  ],
+  [
+    "data/quantity.ts:31",
+    "return source === decimalKey(BigInt(value).toString()) && source === decimalKey(printed)",
+    " && ",
+    " || ",
+    "logic"
+  ],
+  [
+    "cli/handlers/teach-handlers.ts:37",
+    "if (!context.json && !hasFlag(context.parsed, '--human') && quiz.format === 'canvas-csv') {",
+    " && ",
+    " || ",
+    "logic"
+  ],
+  [
+    "ai/completion.ts:16",
+    "if (response.error !== undefined && response.error !== null) invalidCompletion();",
+    " && ",
+    " || ",
+    "logic"
+  ],
+  [
+    "dev/index.ts:538",
+    "if (rule.sensitiveOnly && !shouldScanSensitiveText) {",
+    " && ",
+    " || ",
+    "logic"
+  ],
+  [
+    "config/index.ts:918",
+    "if (YAML.isScalar(document.contents) && document.contents.value === null)",
+    " && ",
+    " || ",
+    "logic"
+  ],
+  ["doc/index.ts:289", "const scan = html ?? scanMarkdown(content);", " ?? ", " || ", "fallback"],
+  [
+    "auto/index.ts:224",
+    "return (preferred === 'vars' ? (vars ?? variables) : (variables ?? vars)) ?? {};",
+    " ?? ",
+    " || ",
+    "fallback"
+  ],
+  [
+    "cli/handler-utils.ts:81",
+    "const config = await (context.readPreferences?.() ?? loadOptionalResolvedConfig(context.cwd));",
+    " ?? ",
+    " || ",
+    "fallback"
+  ],
+  ["cli/root-doctor.ts:70", "const actualPart = actual[index] ?? 0;", " ?? ", " || ", "fallback"],
+  [
+    "cli/handlers/teach-handlers.ts:38",
+    "return { ...rawResult(quiz.content ?? ''), stderr: shortfall ?? '' };",
+    " ?? ",
+    " || ",
+    "fallback"
+  ],
+  [
+    "cli/handler-utils.ts:293",
+    "const parsed = Number.parseInt(value ?? '', 10);",
+    " ?? ",
+    " || ",
+    "fallback"
+  ],
+  [
+    "ai/transport.ts:304",
+    "await waitForRetry(Math.min(retryAfterMs ?? delay, MAX_RETRY_WAIT_MS), init.signal);",
+    " ?? ",
+    " || ",
+    "fallback"
+  ],
+  [
+    "cli/root-doctor.ts:274",
+    "const nodeVersion = options.nodeVersion ?? process.versions.node;",
+    " ?? ",
+    " || ",
+    "fallback"
+  ],
+  [
+    "doc/docx.ts:115",
+    "const target = safeLink(rel.getAttribute('Target') ?? '');",
+    " ?? ",
+    " || ",
+    "fallback"
+  ],
+  ["data/index.ts:332", "const requestedSheet = options.sheet ?? '';", " ?? ", " || ", "fallback"],
+  ["dev/index.ts:791", "const indexStatus = line[0] ?? ' ';", " ?? ", " || ", "fallback"],
+  ["ai/index.ts:478", "const rawUsage = response.usage ?? {", " ?? ", " || ", "fallback"],
+  ["ai/stream.ts:201", "if (field === 'data') {", " === ", " !== ", "equality"],
+  ["auto/index.ts:365", "return format === 'json'", " === ", " !== ", "equality"],
+  [
+    "ai/stream.ts:42",
+    "if (consume(decoder.decode(chunk.value, { stream: true })) === true) return;",
+    " === ",
+    " !== ",
+    "equality"
+  ],
+  ["data/delimited.ts:70", "if (raw.trim() === '') {", " === ", " !== ", "equality"],
+  [
+    "cli/root-init.ts:23",
+    "if ((error as NodeJS.ErrnoException).code === 'ENOENT') continue;",
+    " === ",
+    " !== ",
+    "equality"
+  ],
+  ["data/index.ts:527", "if (value === 'precision')", " === ", " !== ", "equality"],
+  [
+    "ai/transport.ts:213",
+    "if (timeout !== undefined) clearTimeout(timeout);",
+    " !== ",
+    " === ",
+    "equality"
+  ],
+  [
+    "plugin/index.ts:236",
+    "if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;",
+    " === ",
+    " !== ",
+    "equality"
+  ],
+  ["config/index.ts:326", "if (key === 'version') {", " === ", " !== ", "equality"],
+  ["doc/markdown-links.ts:25", "if (token[0] === '(') open.push(i);", " === ", " !== ", "equality"],
+  ["dev/diff.ts:67", "if (lines.at(-1) === '') lines.pop();", " === ", " !== ", "equality"],
+  [
+    "config/index.ts:269",
+    "if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false;",
+    " === ",
+    " !== ",
+    "equality"
+  ],
+  [
+    "config/write.ts:87",
+    "if ((error as { code?: string }).code === 'EEXIST') throw changedConfig();",
+    " === ",
+    " !== ",
+    "equality"
+  ],
+  ["data/index.ts:474", "if (min === max) return min;", " === ", " !== ", "equality"],
+  ["cli/command-routing.ts:30", "if (word.length !== name.length) {", " !== ", " === ", "equality"],
+  [
+    "core/fs.ts:127",
+    "if (path.resolve(inputPath) === path.resolve(outputPath)) {",
+    " === ",
+    " !== ",
+    "equality"
+  ],
+  ["cli/terminal.ts:9", "if (code === 13) return '\\\\r';", " === ", " !== ", "equality"],
+  [
+    "config/index.ts:768",
+    "const keyLabel = unknownKeys.length === 1 ? 'key' : 'keys';",
+    " === ",
+    " !== ",
+    "equality"
+  ],
+  [
+    "ai/stream.ts:166",
+    "if (delta.type === 'text_delta') emit(delta.text);",
+    " === ",
+    " !== ",
+    "equality"
+  ],
+  ["config/index.ts:281", "if (process.platform === 'win32') {", " === ", " !== ", "equality"],
+  [
+    "ai/transport.ts:279",
+    "return await bounded(operation(), controller, deadline - Date.now(), providerName);",
+    "await ",
+    "",
+    "await"
+  ],
+  [
+    "cli/macos-doctor.ts:112",
+    "const compatible = mismatched ? await executableAt(expected) : undefined;",
+    "await ",
+    "",
+    "await"
+  ],
+  [
+    "cli/handlers/teach-handlers.ts:12",
+    "const plan = await createTeachingPlan(args.join(' '), { cwd: context.cwd });",
+    "await ",
+    "",
+    "await"
+  ],
+  ["data/index.ts:224", "await assertWorkbookSize(workbookBuffer);", "await ", "", "await"],
+  ["data/index.ts:235", "const XLSX = await import('xlsx');", "await ", "", "await"],
+  [
+    "cli/handlers/doc-handlers.ts:136",
+    "const preview = await convertDocument(target, convertOptions);",
+    "await ",
+    "",
+    "await"
+  ],
+  ["data/index.ts:775", "await readDataFile(filePath);", "await ", "", "await"],
+  [
+    "auto/write-targets.ts:131",
+    "await writeFile(path.join(probe, path.basename(target)), '', { flag: 'wx' });",
+    "await ",
+    "",
+    "await"
+  ],
+  [
+    "cli/handlers/plugin-handlers.ts:45",
+    "const preview = await installPlugin(id, installOptions);",
+    "await ",
+    "",
+    "await"
+  ],
+  [
+    "cli/handlers/plugin-handlers.ts:100",
+    "const targetFileSubjects = await getPluginTargetSubjects(id, { cwd: context.cwd });",
+    "await ",
+    "",
+    "await"
+  ],
+  [
+    "cli/handlers/data-handlers.ts:63",
+    "const analysis = await analyzeData(target, options);",
+    "await ",
+    "",
+    "await"
+  ],
+  [
+    "cli/handlers/plugin-handlers.ts:98",
+    "const preview = await removePlugin(id, removeOptions);",
+    "await ",
+    "",
+    "await"
+  ],
+  ["doc/docx.ts:97", "const zip = await JSZip.loadAsync(buffer);", "await ", "", "await"],
+  ["ai/index.ts:816", "const prepared = await prepareAIInput(request);", "await ", "", "await"],
+  [
+    "core/fs.ts:86",
+    "await access(parent, constants.W_OK | constants.X_OK);",
+    "await ",
+    "",
+    "await"
+  ],
+  ["cli/macos-doctor.ts:31", "await access(target, constants.X_OK);", "await ", "", "await"],
+  [
+    "config/write.ts:71",
+    "await mkdir(path.dirname(filePath), { recursive: true });",
+    "await ",
+    "",
+    "await"
+  ],
+  [
+    "web/index.ts:129",
+    "return await Promise.race([promise, timeoutPromise]);",
+    "await ",
+    "",
+    "await"
+  ]
+]

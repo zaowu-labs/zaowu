@@ -3,7 +3,9 @@
 This roadmap keeps ZaoWu focused while the foundation is still young. It is not a
 release promise. It is the preferred order of work.
 
-## Current delivery status (1.4.0)
+## Current delivery status (2.0.0)
+
+Version 2.0.0 checks package exports against downstream code, connects document excerpts and table values to their sources, and compares typed JSON records. [Upgrade guidance](UPGRADING_2.md) covers approvals, selectors and TypeScript integrations.
 
 The numbered phases below describe product areas, not unfinished work in a strict
 sequence. Configuration, real model adapters with streaming/cancellation, developer

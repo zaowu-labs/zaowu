@@ -1,18 +1,4 @@
-// Compare decimal spellings independently of decimal-point or exponent placement.
-const decimalKey = (text: string): string => {
-  const [mantissa, exponent] = text.toLowerCase().replace(/^[+-]/, '').split('e');
-  const fractionLength = (mantissa.split('.')[1] ?? '').length;
-  const digits = mantissa.replace('.', '').replace(/^0+/, '');
-  if (!digits) return '0';
-  let length = digits.length;
-  while (digits[length - 1] === '0') length--;
-  const significant = digits.slice(0, length);
-  return (
-    significant +
-    'e' +
-    (Number(exponent ?? 0) - fractionLength + digits.length - significant.length)
-  );
-};
+import { decimalIdentity } from '@zaowu-labs/core';
 
 /** The profiler and analyzer must agree on which cells can be used as quantities. */
 export const parseQuantity = (text: string): number | 'precision' | undefined => {
@@ -27,10 +13,13 @@ export const parseQuantity = (text: string): number | 'precision' | undefined =>
   // Fixed-point integer output has to be exact both internally and on the
   // JSON wire. Number.toString() can print a neighbouring decimal integer.
   if (Number.isInteger(value) && !Number.isSafeInteger(value) && !printed.includes('e')) {
-    const source = decimalKey(text);
-    return source === decimalKey(BigInt(value).toString()) && source === decimalKey(printed)
+    const source = decimalIdentity(text);
+    return source === decimalIdentity(BigInt(value).toString()) &&
+      source === decimalIdentity(printed)
       ? value
       : 'precision';
   }
-  return text === printed || decimalKey(text) === decimalKey(printed) ? value : 'precision';
+  return text === printed || decimalIdentity(text) === decimalIdentity(printed)
+    ? value
+    : 'precision';
 };

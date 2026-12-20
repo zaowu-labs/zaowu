@@ -1,0 +1,2 @@
+export const DEFAULT_PROVIDER_TIMEOUT_MS = 30_000;
+export const AI_RESULT_SCHEMA_VERSION = 1;

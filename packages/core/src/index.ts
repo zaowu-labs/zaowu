@@ -12,6 +12,7 @@ export type {
   OperationPlan,
   OperationPlanFingerprintAlgorithm,
   OperationPlanOverrides,
+  SavedOperationPlan,
   OperationRisk,
 } from './capabilities.js';
 export { findDomainCommand } from './domains.js';
@@ -25,9 +26,22 @@ export {
   isPathEscapingDirectory,
   pathExists,
   prepareExclusiveOutputPath,
+  publishTextFile,
   readBoundedFile,
   readTextFileOrThrow,
   writeTextFileExclusive,
 } from './fs.js';
+export { textDifference, type TextDifference, type TextSpan } from './text-difference.js';
+export { decimalIdentity } from './decimal.js';
+export { createInputEncoder } from './input-encoder.js';
+export { readOfficePart } from './office-xml.js';
 export { decodeTextBytes, stripUtf8Bom } from './text.js';
 export { scanMarkdown, type MarkdownScan } from './markdown.js';
+export {
+  projectMergedLabels,
+  type CellRegion,
+  type ColumnSelection,
+  type MergeEvidence,
+} from './merged-cells.js';
+export { projectHeaderLabels } from './header-labels.js';
+export { resolveTableHeaders, type HeaderAdjustment } from './header-names.js';

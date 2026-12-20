@@ -6,20 +6,28 @@ import { analyzeData, inferDataSchema, inspectData, sampleData } from './index';
 
 describe('JSON data regressions', () => {
   it.each([false, true])(
-    'keeps source values when normalizing JSON keys (array=%s)',
+    'keeps exact JSON keys bound to their own values and exposes the generated alternatives (array=%s)',
     async (array) => {
       const root = await mkdtemp(path.join(os.tmpdir(), 'zaowu-json-'));
       const file = path.join(root, 'data.json');
       const record = { ' amount ': 10, amount: 20, '': 'empty key', column_3: 'original' };
       try {
         await writeFile(file, JSON.stringify(array ? [record] : record));
-        expect((await sampleData(file)).rows).toEqual([
-          { amount: '10', amount_2: '20', column_3: 'empty key', column_3_2: 'original' },
+        const sampled = await sampleData(file);
+        expect(sampled.rows).toEqual([
+          { amount_2: '10', amount: '20', column_3_2: 'empty key', column_3: 'original' },
+        ]);
+        expect(sampled.headerAdjustments).toEqual([
+          { column: 1, original: 'amount', keptColumn: 2, name: 'amount_2', reason: 'duplicate' },
+          { column: 3, name: 'column_3_2', reason: 'blank' },
         ]);
         expect((await analyzeData(file)).numericColumns).toMatchObject([
-          { column: 'amount', average: 10 },
-          { column: 'amount_2', average: 20 },
+          { column: 'amount_2', average: 10 },
+          { column: 'amount', average: 20 },
         ]);
+        expect((await analyzeData(file, { metric: 'amount' })).numericColumns[0].average).toEqual(
+          record.amount
+        );
       } finally {
         await rm(root, { recursive: true, force: true });
       }
@@ -48,7 +56,7 @@ it('preserves exact JSON token text inside objects and arrays while validating i
   try {
     await writeFile(
       file,
-      '{" escaped key ": {"value": [ 1e400, -0, 1.2300, " {  42 } ", null, true ]}, "zero": -0, "s":"0012", "repeat":1, "repeat":9007199254740993}'
+      '{" escaped key ": {"value": [ 1e400, -0, 1.2300, " {  42 } ", null, true ]}, "zero": -0, "s":"0012",  "repeat":9007199254740993}'
     );
     expect((await sampleData(file)).rows[0]).toEqual({
       'escaped key': '{"value":[1e400,-0,1.2300," {  42 } ",null,true]}',

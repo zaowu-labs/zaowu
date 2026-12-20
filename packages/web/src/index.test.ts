@@ -1,9 +1,16 @@
+import { WEB_DOMAIN as metadata } from './domain.js';
 import { describe, expect, it, vi } from 'vitest';
 import { fetchWebTarget, inspectWebTarget, WEB_DOMAIN, type WebFetcher } from './index';
 
 describe('web domain', () => {
   it('declares web workflow commands', () => {
     expect(WEB_DOMAIN.name).toBe('web');
+    expect(WEB_DOMAIN).toBe(metadata);
+    expect(metadata.capabilities).toMatchObject({
+      usesNetwork: true,
+      writesFiles: false,
+      executesShell: false,
+    });
     expect(WEB_DOMAIN.commands.map((command) => command.name)).toEqual(['inspect', 'fetch']);
   });
 

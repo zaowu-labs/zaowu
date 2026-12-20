@@ -147,7 +147,7 @@ describe('golden command output contracts', () => {
 
         if (
           args.join(' ') ===
-          'diff --cached --unified=0 --src-prefix=a/ --dst-prefix=b/ --no-ext-diff --no-textconv --no-color --no-relative'
+          'diff --cached --unified=3 --src-prefix=a/ --dst-prefix=b/ --no-ext-diff --no-textconv --no-color --no-relative'
         ) {
           return [
             'diff --git a/packages/dev/src/index.ts b/packages/dev/src/index.ts',
@@ -166,7 +166,7 @@ describe('golden command output contracts', () => {
     expect(lines).toContain('Findings:');
     expect(lines).toContain('- info/low/summary: Change size - 2 file(s), +2/-0.');
     expect(lines).toContain(
-      '- warning/high/execution: Shell execution added (packages/dev/src/index.ts:11 @@ -10,0 +11 @@) - Added code appears to run shell commands; confirm preview or confirmation behavior.'
+      '- warning/high/execution: Shell execution added (packages/dev/src/index.ts:11 @@ -10,0 +11 @@) - This call may start a process. Check its arguments, shell options and confirmation behavior.'
     );
   });
 
@@ -189,7 +189,7 @@ describe('golden command output contracts', () => {
 
         if (
           args.join(' ') ===
-          'diff --cached --unified=0 --src-prefix=a/ --dst-prefix=b/ --no-ext-diff --no-textconv --no-color --no-relative'
+          'diff --cached --unified=3 --src-prefix=a/ --dst-prefix=b/ --no-ext-diff --no-textconv --no-color --no-relative'
         ) {
           return [
             'diff --git a/packages/dev/src/index.ts b/packages/dev/src/index.ts',
@@ -212,7 +212,7 @@ describe('golden command output contracts', () => {
     expect(lines).toContain('- Staged files: 1.');
     expect(lines).toContain('Findings:');
     expect(lines).toContain(
-      '- warning/high/execution: Shell execution added (packages/dev/src/index.ts:11 @@ -10,0 +11 @@) - Added code appears to run shell commands; confirm preview or confirmation behavior.'
+      '- warning/high/execution: Shell execution added (packages/dev/src/index.ts:11 @@ -10,0 +11 @@) - This call may start a process. Check its arguments, shell options and confirmation behavior.'
     );
     expect(lines).toContain('Execute:');
     expect(lines).toContain('- git diff --cached');
@@ -250,10 +250,10 @@ describe('golden command output contracts', () => {
       expect(getStableLines(result.stdout).filter((line) => !line.startsWith('File:'))).toEqual([
         'ZaoWu Doc Summary',
         'Title: ZaoWu',
-        'Method: local extractive heuristic (first three prose lines)',
-        'Lines: 4',
+        'Method: local extractive summary (extracted line numbers)',
+        'Lines: 3',
         'Words: 4',
-        'Readable output matters.',
+        '[L3 · ZaoWu] Readable output matters.',
       ]);
     } finally {
       await rm(root, { recursive: true, force: true });

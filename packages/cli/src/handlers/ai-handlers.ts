@@ -1,3 +1,4 @@
+import { resolveAiProvider, providerSetupHint } from '../ai-selection.js';
 import {
   askAI,
   listAIProviders,
@@ -17,9 +18,7 @@ import {
   formatOperationPlan,
   getValue,
   hasFlag,
-  resolveAiProvider,
   rawResult,
-  providerSetupHint,
   resolveFileTarget,
   result,
   withOperationPlan,
@@ -47,6 +46,7 @@ export const handleAiAsk: DomainActionHandler = async (args, context) => {
     stdinText,
     provider: ai.providerId,
     model: ai.requestedModel,
+    expectedTarget: ai.target,
     signal: context.signal,
   };
   // Bind the exact payload so confirmation can only reuse an identical input.

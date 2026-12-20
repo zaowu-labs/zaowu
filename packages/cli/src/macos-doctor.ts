@@ -2,7 +2,7 @@ import { constants } from 'node:fs';
 import { access, realpath, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { readBoundedFile } from '@zaowu-labs/core';
-import type { DoctorCheck } from './root-doctor.js';
+import type { DoctorCheck } from './doctor-contracts.js';
 import type { CommandRunner } from './types.js';
 
 const SW_VERS = '/usr/bin/sw_vers';

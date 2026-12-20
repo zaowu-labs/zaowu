@@ -18,6 +18,11 @@
     "filePath": {
       "type": "string"
     },
+    "headerRows": { "type": "integer", "minimum": 2, "maximum": 250001 },
+    "mergedHeader": {
+      "type": "string",
+      "pattern": "^[A-Z]{1,3}[1-9][0-9]{0,6}:[A-Z]{1,3}[1-9][0-9]{0,6}$"
+    },
     "sheetName": {
       "type": "string"
     },
@@ -39,6 +44,12 @@
       "items": {
         "type": "string"
       }
+    },
+    "headerAdjustments": {
+      "$ref": "https://schemas.zaowu.dev/zaowu.command.shared.schema.json#/$defs/headerAdjustments"
+    },
+    "cellEvidence": {
+      "$ref": "https://schemas.zaowu.dev/zaowu.command.shared.schema.json#/$defs/cellEvidence"
     }
   }
 }

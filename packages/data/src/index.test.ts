@@ -22,6 +22,7 @@ describe('data domain', () => {
     expect(DATA_DOMAIN.commands.map((command) => command.name)).toEqual([
       'inspect',
       'analyze',
+      'compare',
       'clean',
       'schema',
       'sample',
@@ -220,6 +221,24 @@ describe('data domain', () => {
         schemaVersion: 1,
         status: 'ok',
         filePath,
+        quality: {
+          recordCount: 2,
+          missingByColumn: { name: 0, amount: 0 },
+          duplicateCount: 0,
+          duplicateRecords: [],
+        },
+        distributions: [
+          {
+            column: 'amount',
+            sampleStandardDeviation: Math.sqrt(50),
+            q1: 12.5,
+            median: 15,
+            q3: 17.5,
+            outlierCount: 0,
+            outlierRecords: [],
+            invalidRecords: [],
+          },
+        ],
         numericColumns: [
           {
             column: 'amount',
@@ -715,4 +734,40 @@ describe('data domain', () => {
       await rm(root, { recursive: true, force: true });
     }
   });
+});
+
+describe('ordered and bounded sampling', () => {
+  it('retains source order for integer and escaped headers across JSON records', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'zw-json-'));
+    try {
+      const file = path.join(dir, 'rows.json');
+      await writeFile(file, '[{"20":1,"\\u0032":2,"name":"A"},{"1":3,"name":"B"}]');
+      const sample = await sampleData(file, { rows: 1 });
+      expect(sample.columns).toEqual(['20', '2', 'name', '1']);
+      expect(sample.rows).toEqual([{ '20': '1', '2': '2', name: 'A', '1': '' }]);
+      expect((await inferDataSchema(file)).columns.map((c) => c.column)).toEqual(sample.columns);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+  it.each(['csv', 'tsv'])(
+    'checks the entire %s even if only the first row is needed',
+    async (ext) => {
+      const dir = await mkdtemp(path.join(os.tmpdir(), 'zw-prefix-'));
+      try {
+        const file = path.join(dir, 'sample.' + ext);
+        const delimiter = ext === 'csv' ? ',' : '\t';
+        await writeFile(file, 'a\r\nfirst\rsecond' + delimiter + 'late column\n');
+        const sample = await sampleData(file, { rows: 1 });
+        expect(sample.columns).toHaveLength(2);
+        expect(sample.rows[0][sample.columns[1]]).toBe('');
+        await writeFile(file, 'a\nfirst\n' + (ext === 'csv' ? '"not closed' : 'x\t'.repeat(1025)));
+        await expect(sampleData(file, { rows: 1 })).rejects.toMatchObject({
+          code: ext === 'csv' ? 'DATA_READ_FAILED' : 'DATA_INPUT_TOO_LARGE',
+        });
+      } finally {
+        await rm(dir, { recursive: true, force: true });
+      }
+    }
+  );
 });

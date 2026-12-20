@@ -35,7 +35,9 @@ export const runSystemCommand: CommandRunner = (command, args, options) => {
     env: options?.env ? { ...process.env, ...options.env } : undefined,
     timeout: options?.timeout,
     encoding: 'utf8',
-    stdio: ['ignore', 'pipe', 'pipe'],
+    ...(options?.maxBuffer !== undefined ? { maxBuffer: options.maxBuffer } : {}),
+    ...(options?.input !== undefined ? { input: options.input } : {}),
+    stdio: [options?.input !== undefined ? 'pipe' : 'ignore', 'pipe', 'pipe'],
   });
   return command === 'git' || output.includes('\0') ? output : output.trim();
 };
